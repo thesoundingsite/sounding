@@ -12,6 +12,7 @@
 #
 # and rebuild it: check out the tag and compare `nix hash path` of
 # `nix build .#release-bundles` with the bundles hash in the release notes.
+# They should match once builds reproduce across machines; they don't yet.
 #
 # Nix comes from nix/github-install-nix.sh (the upstream installer, pinned
 # by hash); every action is GitHub's own, pinned by commit.
@@ -70,8 +71,9 @@ jobs:
           serves its \`free/\`.
 
           - \`sounding-release.tar.gz\` sha256: \`$ARCHIVE_SHA256\`
-          - bundles (\`nix hash path\` of the unpacked archive, and of
-            \`nix build .#release-bundles\` at this tag): \`$BUNDLES_HASH\`
+          - bundles (\`nix hash path\` of the unpacked archive): \`$BUNDLES_HASH\`.
+            \`nix build .#release-bundles\` at this tag should give the same
+            once builds reproduce across machines; they don't yet.
 
           Check the archive's build provenance:
 
