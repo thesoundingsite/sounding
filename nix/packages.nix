@@ -43,6 +43,10 @@ let
     ];
   };
   wasm-bindgen-cli = pkgs.callPackage ./wasm-bindgen-cli.nix { };
+  # The third-party notices (web/THIRD-PARTY.md), shipped in every bundle
+  # as about/third-party.txt: the same path on both sites, and a .txt that
+  # relayd and Pages both serve as text/plain.
+  thirdParty = ../web/THIRD-PARTY.md;
   # The engine workspace alone, for the native house binary: no web-rs, no
   # stylesheets, so a page-only commit does not rebuild it.
   engineSrc = fs.toSource {
@@ -77,6 +81,7 @@ rec {
     src = joinSrc;
     inherit wasm-bindgen-cli;
     how = how-dist-free;
+    inherit thirdParty;
   };
   # The same page as the free site serves it, at about/how/ under any
   # prefix: relative paths, opening on the free walk.
@@ -111,6 +116,7 @@ rec {
     cp -r ${pages-dist}/about $out/about
     chmod u+w $out/about
     cp -r ${how-dist} $out/about/how
+    cp ${thirdParty} $out/about/third-party.txt
     cp -r ${pages-dist}/wasm/pages $out/wasm/pages
   '';
   web-dist-accounting-cut = pkgs.runCommand "sounding-web-dist-accounting-cut" { } ''
@@ -123,6 +129,7 @@ rec {
     cp -r ${pages-dist}/about $out/about
     chmod u+w $out/about
     cp -r ${how-dist} $out/about/how
+    cp ${thirdParty} $out/about/third-party.txt
     cp -r ${pages-dist}/wasm/pages $out/wasm/pages
   '';
   # What a release carries: the hosted site's whole dist under `paid/`

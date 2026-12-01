@@ -15,6 +15,8 @@
   src,
   # The How it works page, built for this site (how-dist.nix, tier free).
   how,
+  # The third-party notices, shipped as about/third-party.txt.
+  thirdParty,
 }:
 
 let
@@ -104,6 +106,7 @@ stdenv.mkDerivation {
     # host redirects about/privacy to about/privacy/, which is what these
     # relative paths need.
     mkdir -p $out/about/privacy $out/about/security
+    cp ${thirdParty} $out/about/third-party.txt
     for page in privacy security; do
       sed -e 's|"\./wasm/|"\.\./\.\./wasm/|g' $out/index.html > $out/about/$page/index.html
       if grep -q '"\./wasm/' $out/about/$page/index.html; then
