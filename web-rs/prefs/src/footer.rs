@@ -1,5 +1,5 @@
 //! The footer every Sounding site shares: the lockup, links to the four sites,
-//! the hub's How it works page and the source, and the AI:X badge (0rwx.com). The product's shells mount it into
+//! the hub's How it works page, the source and the third-party notices, and the AI:X badge (0rwx.com). The product's shells mount it into
 //! `<footer id="page-footer">`; the sites without the wasm — the blog, the
 //! pricing demo — paste `footer.html`, this component's English render
 //! (tests/render.rs pins the two together). The links are absolute because
@@ -9,9 +9,10 @@ use crate::brand::Lockup;
 use leptos::prelude::*;
 use sounding_web_copy::footer as copy;
 
-/// The four sites and the source, in the order the footer shows them: the
-/// hub first, with its How it works page beside it, the source last.
-fn links() -> [(&'static str, &'static str); 6] {
+/// The four sites, the source and the third-party notices, in the order the
+/// footer shows them: the hub first, with its How it works page beside it,
+/// the source and the notices last.
+fn links() -> [(&'static str, &'static str); 7] {
     [
         ("https://thesounding.site/", copy::home()),
         ("https://thesounding.site/about/how", copy::how()),
@@ -21,6 +22,10 @@ fn links() -> [(&'static str, &'static str); 6] {
         (
             "https://github.com/thesoundingsite/sounding",
             copy::source(),
+        ),
+        (
+            "https://thesounding.site/about/third-party.txt",
+            copy::licenses(),
         ),
     ]
 }

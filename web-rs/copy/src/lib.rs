@@ -278,6 +278,7 @@ static PENDING_FANOUT: &[&str] = &[
     "footer-pricing",
     "footer-blog",
     "footer-source",
+    "footer-licenses",
     "footer-ai-badge",
     "create-form-role-prompt",
     "create-form-role-ceiling",

@@ -1602,6 +1602,10 @@ footer-blog = Blog
 # The source repository.
 footer-source = Source
 
+# The third-party notices the bundles ship (web/THIRD-PARTY.md, served as
+# about/third-party.txt).
+footer-licenses = Licenses
+
 # The badge's title: what AI:X means for this site (0rwx.com defines the levels).
 footer-ai-badge = AI:X: written with Claude Code; I review it, but haven't read every line.
 

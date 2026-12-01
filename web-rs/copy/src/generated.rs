@@ -871,6 +871,7 @@ pub mod en {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -2555,6 +2556,7 @@ pub mod en {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -3716,6 +3718,7 @@ pub mod es {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -5412,6 +5415,7 @@ pub mod es {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -6559,6 +6563,7 @@ pub mod he {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -8215,6 +8220,7 @@ pub mod he {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -9370,6 +9376,7 @@ pub mod pt {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -11058,6 +11065,7 @@ pub mod pt {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -12218,6 +12226,7 @@ pub mod fr {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -13930,6 +13939,7 @@ pub mod fr {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -15079,6 +15089,7 @@ pub mod zh {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -16715,6 +16726,7 @@ pub mod zh {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -17869,6 +17881,7 @@ pub mod ru {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -19557,6 +19570,7 @@ pub mod ru {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -20714,6 +20728,7 @@ pub mod de {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -22430,6 +22445,7 @@ pub mod de {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -23583,6 +23599,7 @@ pub mod ar {
         pub const PRICING: &str = "Pricing demo";
         pub const BLOG: &str = "Blog";
         pub const SOURCE: &str = "Source";
+        pub const LICENSES: &str = "Licenses";
         pub const AI_BADGE: &str =
             "AI:X: written with Claude Code; I review it, but haven't read every line.";
     }
@@ -25287,6 +25304,7 @@ pub mod ar {
         ("footer", "pricing", "Pricing demo"),
         ("footer", "blog", "Blog"),
         ("footer", "source", "Source"),
+        ("footer", "licenses", "Licenses"),
         (
             "footer",
             "aiBadge",
@@ -26439,6 +26457,7 @@ pub mod xa {
         pub const PRICING: &str = "Prïcïng démø";
         pub const BLOG: &str = "Bløg";
         pub const SOURCE: &str = "Søürcé";
+        pub const LICENSES: &str = "Lïcénsés";
         pub const AI_BADGE: &str =
             "ÅÏ:X: wrïttén wïth Clåüdé Cødé; Ï révïéw ït, büt håvén't réåd évéry lïné.";
     }
@@ -28123,6 +28142,7 @@ pub mod xa {
         ("footer", "pricing", "Prïcïng démø"),
         ("footer", "blog", "Bløg"),
         ("footer", "source", "Søürcé"),
+        ("footer", "licenses", "Lïcénsés"),
         (
             "footer",
             "aiBadge",
@@ -37448,6 +37468,21 @@ pub mod footer {
             Locale::Ar => ar::footer::SOURCE,
             #[cfg(feature = "preview-locales")]
             Locale::Xa => xa::footer::SOURCE,
+        }
+    }
+    pub fn licenses() -> &'static str {
+        match current() {
+            Locale::En => en::footer::LICENSES,
+            Locale::Es => es::footer::LICENSES,
+            Locale::He => he::footer::LICENSES,
+            Locale::Pt => pt::footer::LICENSES,
+            Locale::Fr => fr::footer::LICENSES,
+            Locale::Zh => zh::footer::LICENSES,
+            Locale::Ru => ru::footer::LICENSES,
+            Locale::De => de::footer::LICENSES,
+            Locale::Ar => ar::footer::LICENSES,
+            #[cfg(feature = "preview-locales")]
+            Locale::Xa => xa::footer::LICENSES,
         }
     }
     pub fn ai_badge() -> &'static str {

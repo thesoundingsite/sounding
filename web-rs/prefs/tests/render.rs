@@ -345,6 +345,10 @@ fn the_footer_links_every_sounding_site_and_the_source_in_order() {
             "https://github.com/thesoundingsite/sounding",
             en::footer::SOURCE,
         ),
+        (
+            "https://thesounding.site/about/third-party.txt",
+            en::footer::LICENSES,
+        ),
     ] {
         let link = format!(r#"href="{href}">{label}</a>"#);
         from += html[from..]

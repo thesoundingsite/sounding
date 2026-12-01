@@ -769,6 +769,7 @@ footer-free = Fréé vérsïøn
 footer-pricing = Prïcïng démø
 footer-blog = Bløg
 footer-source = Søürcé
+footer-licenses = Lïcénsés
 footer-ai-badge = ÅÏ:X: wrïttén wïth Clåüdé Cødé; Ï révïéw ït, büt håvén't réåd évéry lïné.
 
 ## free

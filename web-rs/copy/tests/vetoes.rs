@@ -134,7 +134,7 @@ fn the_catalog_counts_hold() {
     // check plus the currency test.
     assert_eq!(
         copy::STRINGS.len(),
-        632,
+        633,
         "the catalog's plain-string count moved"
     );
 }
