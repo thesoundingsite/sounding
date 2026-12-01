@@ -125,6 +125,23 @@ rec {
     cp -r ${how-dist} $out/about/how
     cp -r ${pages-dist}/wasm/pages $out/wasm/pages
   '';
+  # What a release carries: the hosted site's whole dist under `paid/`
+  # and the free page under `free/`, built once. The hosted site serves
+  # `paid/` from a release by its pinned hash, so what it serves is what a
+  # public release build produced; `nix hash path` of this directory is
+  # that hash, so anyone can rebuild a release and compare.
+  release-bundles = pkgs.runCommand "sounding-release-bundles" { } ''
+    mkdir -p $out
+    cp -r ${web-dist-accounting-cut} $out/paid
+    cp -r ${free-dist} $out/free
+  '';
+  # The same directory as the file a release attaches and attests: a tar
+  # with names sorted and owners, times and the gzip header fixed, so the
+  # same bundles always give the same bytes.
+  release-archive = pkgs.runCommand "sounding-release.tar.gz" { } ''
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+      --format=gnu -C ${release-bundles} -cf - paid free | gzip -9 -n > $out
+  '';
 }
 // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   # The catalog round trip: a dev-shell tool with a heavy closure (Qt, a

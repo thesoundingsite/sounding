@@ -1,0 +1,68 @@
+# A release, cut by hand by pushing a tag `v*`: build the release archive
+# (`.#release-archive`, the hosted site's dist under `paid/` and the free
+# page under `free/`), attest where it was built, and attach it to a GitHub
+# release for that tag. The hosted site serves `paid/` from a release by its
+# pinned hash, so it serves what this workflow built.
+#
+# Anyone can check an archive against this repository's attestation:
+#
+#   gh attestation verify sounding-release.tar.gz -R thesoundingsite/sounding
+#
+# and rebuild it: check out the tag and compare `nix hash path` of
+# `nix build .#release-bundles` with the bundles hash in the release notes.
+#
+# Nix comes from nix/github-install-nix.sh (the upstream installer, pinned
+# by hash); every action is GitHub's own, pinned by commit.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: nix
+        run: nix/github-install-nix.sh
+      - name: build the release archive
+        id: build
+        run: |
+          nix build --print-build-logs .#release-archive -o release-archive
+          nix build --print-build-logs .#release-bundles -o release-bundles
+          mkdir out
+          cp --dereference release-archive out/sounding-release.tar.gz
+          echo "archive_sha256=$(sha256sum out/sounding-release.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "bundles_hash=$(nix hash path release-bundles)" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: out/sounding-release.tar.gz
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ARCHIVE_SHA256: ${{ steps.build.outputs.archive_sha256 }}
+          BUNDLES_HASH: ${{ steps.build.outputs.bundles_hash }}
+        run: |
+          cat > notes.md <<EOF
+          Built from \`$GITHUB_SHA\` by this repository's release workflow
+          ([run $GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)).
+
+          - \`sounding-release.tar.gz\` sha256: \`$ARCHIVE_SHA256\`
+          - bundles (\`nix hash path\` of the unpacked archive, and of
+            \`nix build .#release-bundles\` at this tag): \`$BUNDLES_HASH\`
+
+          Check the archive's build provenance:
+
+              gh attestation verify sounding-release.tar.gz -R $GITHUB_REPOSITORY
+          EOF
+          gh release create "$TAG" out/sounding-release.tar.gz \
+            --title "$TAG" --notes-file notes.md --verify-tag
