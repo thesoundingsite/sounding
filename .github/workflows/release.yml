@@ -50,7 +50,9 @@ jobs:
           cp -R --dereference release-bundles/free _site
           chmod -R u+w _site
           echo "archive_sha256=$(sha256sum out/sounding-release.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "bundles_hash=$(nix hash path release-bundles)" >> "$GITHUB_OUTPUT"
+          # The directory itself: `release-bundles` is a symlink into the store,
+          # and `nix hash path` of a symlink hashes the link, not what it names.
+          echo "bundles_hash=$(nix hash path "$(readlink -f release-bundles)")" >> "$GITHUB_OUTPUT"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/sounding-release.tar.gz
