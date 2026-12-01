@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- The same title/meta shell and the same
+     <main id="app"> root as every page, so styles.css's rules apply to the same
+     structure. The packaging transform (nix/join-dist.nix) assembles the
+     served join.html from this shell; the trunk dev server serves
+     index.html instead, whose SPA fallback carries /s/… paths to the
+     same join mount (main.rs's path routing). -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Join a Sounding</title>
+    <meta name="description" content="You've been invited to a Sounding: find out whether a deal is possible without either of you revealing your number." />
+    <meta property="og:title" content="Join a Sounding" />
+    <meta property="og:description" content="You've been invited to a Sounding: find out whether a deal is possible without either of you revealing your number." />
+    <meta property="og:type" content="website" />
+    <link data-trunk rel="css" href="../../web/src/theme.css" />
+    <link data-trunk rel="css" href="../../web/src/styles.css" />
+    <!-- The AI:X badge images the footer shows (web-rs/prefs/footer.rs),
+         where the dist ships them too. -->
+    <link data-trunk rel="copy-dir" href="../prefs/0rwx" data-target-path="wasm/join/0rwx" />
+    <!-- The icons and the wordmark's font (prefs/brand/README.md), where the
+         dist ships them too; theme.css loads the font from beside itself. -->
+    <link data-trunk rel="copy-dir" href="../prefs/brand" data-target-path="wasm/join/brand" />
+    <link rel="icon" href="/wasm/join/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/wasm/join/brand/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/wasm/join/brand/favicon-16.png" type="image/png" sizes="16x16" />
+    <link rel="apple-touch-icon" href="/wasm/join/brand/apple-touch-icon.png" />
+    <!-- The appearance choice, applied before the first paint (the file
+         says why it runs here and why it is a file, not inline). A
+         blocking script: no async, defer or module. -->
+    <script data-trunk src="../prefs/theme.js"></script>
+  </head>
+  <body>
+    <header id="page-header"></header>
+    <main id="app"></main>
+    <footer id="page-footer"></footer>
+  </body>
+</html>

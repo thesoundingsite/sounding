@@ -1,0 +1,55 @@
+{
+  "codes": [
+    {
+      "code": "invalid_request",
+      "message": "invalid request",
+      "status": 400
+    },
+    {
+      "code": "invalid_token",
+      "message": "invalid token",
+      "status": 401
+    },
+    {
+      "code": "invalid_link",
+      "message": "this link is not valid",
+      "status": 400
+    },
+    {
+      "code": "invalid_signup_code",
+      "message": "this signup code is not valid",
+      "status": 400
+    },
+    {
+      "code": "insufficient_credits",
+      "message": "not enough credits",
+      "status": 402
+    },
+    {
+      "code": "wrong_state",
+      "message": "this sounding is not in a state that allows that",
+      "status": 409
+    },
+    {
+      "code": "settle_unavailable",
+      "message": "could not authorize right now; try again",
+      "status": 503
+    },
+    {
+      "code": "rate_limited",
+      "message": "too many requests; wait a bit and try again",
+      "status": 429
+    },
+    {
+      "code": "no_such_key",
+      "message": "no such key",
+      "status": 404
+    },
+    {
+      "code": "too_many_keys",
+      "message": "this account has the most keys it may hold; revoke one first",
+      "status": 409
+    }
+  ],
+  "description": "The closed set of `error_code` values accounting's error body can carry (accounting_api::AccountingErrorCode). dropshot's error body types this field as a plain string, so the vocabulary cannot ride the OpenAPI document; a client that branches on a code reads it here. `status` is a hint — the code is the thing to branch on."
+}

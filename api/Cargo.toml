@@ -1,0 +1,55 @@
+# The **api** workspace: the two dropshot API traits and the generator that
+# turns their contracts into the committed clients.
+#
+#   relay/       `sounding-api`, the relay's REST + WebSocket API, and
+#                `emit-contract`, which writes `contract/openapi.json`,
+#                `ws-schema.json`, `protocol-constants.json` and
+#                `sas-words.json`
+#   accounting/  `accounting-api`, accounting's API, and
+#                `emit-accounting-contract`
+#   client-gen/  `client-gen`, which writes `clients/relay-client` and
+#                `clients/accounting-client` from those documents
+#
+# Public so that the contract and the clients this tree carries can be
+# regenerated from this tree alone, and checked: regenerating is a no-op, or
+# the contract and no-op tests here fail.
+#
+# A workspace of its own, not members of the engine one, to keep the
+# generator's weight (dropshot, progenitor, hyper, syn) out of the engine
+# lock, whose every movement is a deliberate change (`../Cargo.toml`), and
+# out of the engine's `--workspace` runs. Nothing the
+# browser bundle or the native client builds depends on these crates: the
+# clients import only `progenitor-client`.
+#
+# relayd and accountingd, which are not in this repository, implement these
+# traits by path in their own workspace and lock; every package both locks
+# carry resolves to the same version in both (the server side's own tests
+# assert it), so the document emitted here is the one those servers serve.
+[workspace]
+resolver = "3"
+members = ["accounting", "client-gen", "relay"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+rust-version = "1.89"
+
+# The servers' workspace settings, so these crates build here exactly as
+# they do there: dependencies optimized, our own crates not.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Line tables only, for our crates and their dependencies alike: backtraces
+# keep file and line, and the target dirs halve (a cold full build and test
+# run measured 12 GB to 6.4 GB). Build scripts and proc macros get the same.
+# Nothing goes under profile.test: it inherits from dev, and diverging the
+# two would build every dependency twice.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.build-override]
+debug = "line-tables-only"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

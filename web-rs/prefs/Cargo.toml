@@ -1,0 +1,38 @@
+[package]
+name = "sounding-web-prefs"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The preferences a browser holds, shared by the app and the policy pages: the locale and the appearance choice — each as a pure function over what is stored, the boot that applies it to the page, and the header control that changes it"
+
+[dependencies]
+leptos = "0.8"
+# The catalogs' Locale and dispatching surface; this crate is their
+# browser-facing half.
+sounding-web-copy = { path = "../copy" }
+# The page's own APIs the two choices touch: storage, navigator.languages,
+# <html lang>, <html data-theme>, document.title, location.reload. Compiles natively (every
+# call is a no-op or None there), so nothing here is target-fenced.
+web-sys = { version = "0.3", features = [
+  "Document",
+  "Element",
+  "Location",
+  "Navigator",
+  "Storage",
+  "Window",
+] }
+
+# The same csr/ssr exclusivity as the app's and the pages' (their Cargo.toml
+# notes): csr forwards from theirs and gates the mounting half; ssr exists
+# for this crate's own render test. preview-locales forwards to the copy
+# crate.
+[features]
+csr = ["leptos/csr"]
+ssr = ["leptos/ssr"]
+preview-locales = ["sounding-web-copy/preview-locales"]
+
+[[test]]
+name = "render"
+required-features = ["ssr"]

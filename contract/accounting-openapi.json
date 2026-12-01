@@ -1,0 +1,644 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Sounding Accounting API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/account/api-keys": {
+      "get": {
+        "summary": "The caller's API keys, newest first, revoked ones included.",
+        "description": "Never a secret: only each key's hash is stored. Who minted or revoked a key is a kind `session`, `key` or `operator`, never an operator's login.",
+        "operationId": "list_api_keys",
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeys"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Mint an API key for the caller's account.",
+        "description": "The answer carries the secret, once: it is the only answer that ever does, and nothing can show it again. A key may mint keys too. Not idempotent: a retried request mints a second key, visible in the list. An account holds at most ten live keys it minted itself ([`crate::AccountingErrorCode::TooManyKeys`]).",
+        "operationId": "mint_api_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MintApiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "successful creation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MintedApiKey"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/api-keys/{key_id}": {
+      "delete": {
+        "summary": "Revoke one of the caller's API keys.",
+        "description": "It stops working at once and stays in the list, revoked. Idempotent: a key already revoked answers 204 and keeps its first mark. Revoking the key the request is made with is the same as logging out with it. A key id that is not the caller's, unknown or another account's, is [`crate::AccountingErrorCode::NoSuchKey`].",
+        "operationId": "revoke_api_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "successful deletion"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/delete": {
+      "post": {
+        "summary": "Delete the signed-in account (`docs/privacy.md`).",
+        "description": "The person goes, the record stays. The address, every session and sign-in link, the keys' labels (every key is revoked) and the feedback text are removed; the credit ledger keeps its rows under an id that no longer leads to anyone, and the balance is given up. The address can sign up again later as a new account.\n\nNeeds a session: being signed in is what proves the address is the caller's. An API key is refused with [`crate::AccountingErrorCode::InvalidToken`] and nothing changes — deleting a person is not a program's act.",
+        "operationId": "delete_account",
+        "responses": {
+          "204": {
+            "description": "successful deletion"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/feedback": {
+      "post": {
+        "summary": "Ask for more credits, and say what the service was worth.",
+        "description": "The other half of the out-of-credits screen. The requested amount is required and is the point: it frames the worth question, and the queue an operator reads is a demand signal rather than a support inbox. No credit is granted here — grants are manual by design, every request is a customer interview, and they simply appear in the ledger afterwards.\n\n204: the exchange needs no receipt, and the shell's answer to a successful send is settled copy.",
+        "operationId": "submit_feedback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "resource updated"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/logout": {
+      "post": {
+        "summary": "End the credential this request presents.",
+        "description": "For a session, deletes the session row named by the bearer token — the whole of logout, because a session *is* that row and there are no cookies to clear (bearer tokens in localStorage, so no CSRF machinery exists to unwind either). For an API key, revokes that key, and only that key: the account's sessions and other keys keep working. Idempotent: a token that names no session, or a key already revoked, still answers 204, since \"that credential is gone\" is what the caller asked for.",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "successful deletion"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/me": {
+      "get": {
+        "summary": "Who this credential belongs to, and what it may spend.",
+        "description": "The balance is `SUM(delta)` over the credit ledger, computed rather than stored: the ledger is the record, and a cached balance would be a second one that can disagree with it.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/redeem-signup-code": {
+      "post": {
+        "summary": "Redeem a signup code for its credits.",
+        "description": "Appends one `signup_code_redeemed` row for the code's amount and answers with the resulting account. Codes are single-use, consumed by the same `UPDATE … WHERE redeemed_by IS NULL` idiom the magic link uses, so two accounts racing one code produce one redemption. Unknown and already-redeemed are one refusal ([`crate::AccountingErrorCode::InvalidSignupCode`]) for the same reason a magic link's failures are: a distinguishing answer is a code oracle.",
+        "operationId": "redeem_signup_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemSignupCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/request-link": {
+      "post": {
+        "summary": "Ask for a magic link.",
+        "description": "Answers **204 whatever happens**: whether the address is already an account, has never been seen, or is currently in backoff. That is the enumeration-resistant uniform response, and it is padded to a fixed minimum duration so the *timing* does not answer the question the body refuses to — an implementation sends the mail asynchronously and returns on the pad, not on the SMTP round trip.\n\nThe signup-code gate, when the deployment runs it: an address with no account is mailed a link only if the request carries an **unredeemed** signup code; without one it is mailed nothing, and the answer is still 204. The single exception to \"204 whatever happens\" is a code that **does not exist**, refused with [`crate::AccountingErrorCode::InvalidSignupCode`] — after the same pad, and depending on the code alone, never on the address. A redeemed code answers 204 like an unredeemed one, so polling a code cannot tell anyone when its owner signed up.\n\nApart from both, a request refused by the per-network limit (too many requests from one IP address) answers 429 [`crate::AccountingErrorCode::RateLimited`] before any of the above is looked at: it depends on the caller's network alone, never on the address or the code asked about.\n\nLink requests are rate-limited per address with exponential backoff (60s · 2^n, capped). A refused request is indistinguishable from an accepted one, by design: the backoff protects the mailbox, and telling the caller about it would hand back the oracle the uniform response just closed.\n\nThe link's token is 32 random bytes; only its SHA-256 is stored; it expires 15 minutes after minting and may be spent exactly once.",
+        "operationId": "request_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "resource updated"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/soundings/{sounding_id}/authorize": {
+      "post": {
+        "summary": "Spend one credit to make a `DRAFT` Sounding `READY`.",
+        "description": "This is the web-facing surface of **broker mode**: accounting settles the Sounding on the user's behalf through relayd's existing settle endpoint, authorized by a service token relayd knows only the hash of. How accounting convinces relayd is deliberately internal — if correlation-resistance or runtime-coupling ever starts to matter, voucher minting (and eventually blind tokens) replaces the internals behind this same call, and no code anticipates that beyond this sentence.\n\n**The failure ordering is frozen**, and it resolves every ambiguity toward not double-charging:\n\n1. In one transaction: lock the user, check the balance is at least 1, append the `sounding_spend` row, commit. The partial unique index on `(sounding_id) WHERE reason = 'sounding_spend'` makes a retry collide with its own earlier spend instead of charging twice. 2. Then call relayd's settle with the accounting token. 3. A **definitive** failure — relayd answered: wrong state, no such Sounding — appends a `settle_failed_reversal` row and reports the error, so the credit comes back. 4. An **ambiguous** failure — timeout, 5xx, connection refused — leaves the spend in place and reports [`crate::AccountingErrorCode::SettleUnavailable`]. The client may retry: a retry finds its own spend row and re-attempts the settle without spending again. 5. A `WrongState` answer on a retry *whose spend row already exists* is our own earlier success, and is reported as success.\n\nThe residual case — a Sounding that expired between the spend and the retry — costs one credit and is fixed by a operator CLI reversal. At launch scale that is a support event, not machinery.\n\nNo proof of Sounding ownership is required: the caller spends *their own* credit, and the creator key that would prove ownership is a relay capability accounting has no business holding.",
+        "operationId": "authorize_sounding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sounding_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizeResponse"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/account/verify": {
+      "post": {
+        "summary": "Spend a magic link and receive a session.",
+        "description": "**POST, not GET**, and the token travels in the body: a link followed from a mail client must not put a live credential in a request line that a proxy, a browser history, or dropshot's own request log would record. The emailed URL lands on a page in the web shell, which reads the token out of the URL and calls this.\n\nThe consume is concurrency-safe and single-use — one `UPDATE … WHERE used_at IS NULL`, and zero rows affected is a refusal, so two tabs racing the same link produce one session and one [`crate::AccountingErrorCode::InvalidLink`].\n\nUnknown, expired, already-spent: one refusal, one code, no oracle.\n\nFirst validation of an address creates the account and grants the signup credits (`email_validated`) — the rollout dial's `--signup-grant`, configuration rather than code.\n\nA link that carried a signup code consumes it here, crediting it to the account and reporting `signup_code_applied`. Under the gate, an address with no account gets one only if that consume succeeds (or the link was minted by the operator's CLI); otherwise the answer is [`crate::AccountingErrorCode::InvalidSignupCode`] and no account is created. A returning user whose code was spent meanwhile still signs in, told it did not apply.",
+        "operationId": "verify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResponse"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Account": {
+        "description": "What an account holder may see about themselves.\n\nThe whole of it. There is no endpoint that shows one account to another, and none that lists accounts.",
+        "type": "object",
+        "properties": {
+          "credits": {
+            "description": "`SUM(delta)` over the credit ledger — the balance, recomputed rather than stored, because the ledger is the record.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "email": {
+            "description": "The validated address, returned to its own owner and to nobody else.",
+            "type": "string"
+          },
+          "feedback_pending": {
+            "description": "Whether an out-of-credits ask is already open: feedback newer than the account's last credit grant and younger than a day. The out-of-credits screen shows its \"sent\" line instead of the form while this is true, and `submit_feedback` answers `rate_limited` for as long.",
+            "type": "boolean"
+          },
+          "user_id": {
+            "description": "Opaque id. This is the identifier accountingd logs; the address below is not.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credits",
+          "email",
+          "feedback_pending",
+          "user_id"
+        ]
+      },
+      "ApiKey": {
+        "description": "One API key, as its account holder sees it. Never the secret: only its hash is stored.",
+        "type": "object",
+        "properties": {
+          "created_at": {
+            "description": "RFC 3339.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Opaque and public: `key_…`. Never derived from the secret.",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "last_used_on": {
+            "nullable": true,
+            "description": "The last day (`YYYY-MM-DD`, UTC) the key authenticated; absent if never.",
+            "type": "string"
+          },
+          "minted_by": {
+            "$ref": "#/components/schemas/ApiKeyActor"
+          },
+          "minted_by_key": {
+            "nullable": true,
+            "description": "The key that minted this one, when `minted_by` is `key`.",
+            "type": "string"
+          },
+          "revoked_at": {
+            "nullable": true,
+            "description": "RFC 3339; absent while the key is live.",
+            "type": "string"
+          },
+          "revoked_by": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApiKeyActor"
+              }
+            ]
+          },
+          "revoked_by_key": {
+            "nullable": true,
+            "description": "The key that revoked this one, when `revoked_by` is `key`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "label",
+          "minted_by"
+        ]
+      },
+      "ApiKeyActor": {
+        "description": "Who minted or revoked a key, as its account holder may see it: a kind, never an operator's login.",
+        "oneOf": [
+          {
+            "description": "The account's own signed-in session.",
+            "type": "string",
+            "enum": [
+              "session"
+            ]
+          },
+          {
+            "description": "One of the account's own keys (named beside this field).",
+            "type": "string",
+            "enum": [
+              "key"
+            ]
+          },
+          {
+            "description": "An operator, on the account holder's behalf.",
+            "type": "string",
+            "enum": [
+              "operator"
+            ]
+          }
+        ]
+      },
+      "ApiKeys": {
+        "description": "The caller's keys, newest first, revoked ones included.",
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiKey"
+            }
+          }
+        },
+        "required": [
+          "keys"
+        ]
+      },
+      "AuthorizeResponse": {
+        "description": "The result of spending a credit on a Sounding.",
+        "type": "object",
+        "properties": {
+          "credits": {
+            "description": "The balance after the spend, so the shell need not re-fetch `me`.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "sounding_id": {
+            "type": "string"
+          },
+          "state": {
+            "description": "The state relayd's settle left it in — `READY` on success. Accounting reports it rather than asserting it so the shell branches on one answer instead of two.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SoundingState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "credits",
+          "sounding_id",
+          "state"
+        ]
+      },
+      "Error": {
+        "description": "Error information from a response.",
+        "type": "object",
+        "properties": {
+          "error_code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "request_id"
+        ]
+      },
+      "FeedbackRequest": {
+        "description": "The out-of-credits exchange: what the user asked for, and what they said.",
+        "type": "object",
+        "properties": {
+          "message": {
+            "description": "What they sounded out, what worked, what it would be worth.",
+            "type": "string"
+          },
+          "requested_credits": {
+            "description": "\"How many more do you want?\" — required, and the point of the form: the request size is what frames the worth question.",
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "message",
+          "requested_credits"
+        ]
+      },
+      "MintApiKeyRequest": {
+        "description": "What a new API key is for.",
+        "type": "object",
+        "properties": {
+          "label": {
+            "description": "The holder's own words: what the key is for. 1 to 100 characters after trimming. Shown back to the account holder; never logged.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "MintedApiKey": {
+        "description": "A key just minted, with its secret. The only answer that ever carries a secret: it is shown here once and kept nowhere.",
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ApiKey"
+          },
+          "secret": {
+            "description": "`sndk_…`. A credential: whoever holds it can spend this account's credits. Use it as `Authorization: Bearer …`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "secret"
+        ]
+      },
+      "RedeemSignupCodeRequest": {
+        "description": "An signup code, as typed.",
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "RequestLinkRequest": {
+        "description": "The address to send a magic link to.",
+        "type": "object",
+        "properties": {
+          "email": {
+            "description": "The email address. It is stored (accounts are durable business records) but never logged: accountingd logs user ids and event names.",
+            "type": "string"
+          },
+          "signup_code": {
+            "nullable": true,
+            "description": "A signup code, as typed — optional. Needed for an address with no account while the gate is on; a returning user may bring one for its credits. A code that does not exist is refused (`invalid_signup_code`); every other answer is the same 204, so neither the code's state nor the address's leaks. Never logged.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "SoundingState": {
+        "description": "Sounding lifecycle states (`docs/product.md` §3). Serialized in SCREAMING_SNAKE_CASE to match the docs' vocabulary.\n\n`COMPLETED`, `PARTIAL`, `EXPIRED` and `ABANDONED` are the four Outcomes of the glossary; `VOID` (payment never landed) and `CANCELLED` (Initiator pulled the plug pre-`RUNNING`) are stops that never produced one.",
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "READY",
+          "LOBBY",
+          "RUNNING",
+          "COMPLETED",
+          "PARTIAL",
+          "EXPIRED",
+          "VOID",
+          "CANCELLED",
+          "ABANDONED"
+        ]
+      },
+      "VerifyRequest": {
+        "description": "The magic-link token from the emailed URL's query-free path.",
+        "type": "object",
+        "properties": {
+          "token": {
+            "description": "The 32-byte token as it appeared in the link, base64url or hex per the minting side — opaque here. Only its SHA-256 is ever stored, and it is consumed by this call.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "VerifyResponse": {
+        "description": "A session, minted by [`crate::AccountingApi::verify`].",
+        "type": "object",
+        "properties": {
+          "account": {
+            "description": "The account it belongs to, so a client needs no second call.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Account"
+              }
+            ]
+          },
+          "expires_at": {
+            "description": "RFC 3339, like every timestamp on the relay's wire.",
+            "type": "string"
+          },
+          "session_token": {
+            "description": "The bearer token for every subsequent call. The only time it appears in plaintext anywhere: the server stores its SHA-256 only, exactly as relayd stores capability tokens.",
+            "type": "string"
+          },
+          "signup_code_applied": {
+            "nullable": true,
+            "description": "Whether the signup code this link carried was applied: `true` when its credits landed, `false` when somebody else spent it first, absent when the link carried none. The shell says so plainly rather than letting a code vanish.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "expires_at",
+          "session_token"
+        ]
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

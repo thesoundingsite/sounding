@@ -1,0 +1,20 @@
+{
+  "ACK_GRACE_SECONDS": 30,
+  "BEARER_PREFIX": "Bearer ",
+  "DEFAULT_EXPIRY_SECONDS": 259200,
+  "FIRST_ATTEMPT": 1,
+  "GENERATED_CODE_WORDS": 4,
+  "JOIN_PATH_TEMPLATE": "/s/{sounding_id}",
+  "MAX_ATTEMPTS": 3,
+  "MAX_BOUND": 1000000000,
+  "MAX_EXPIRY_SECONDS": 604800,
+  "MAX_FRAME_BYTES": 262144,
+  "MIN_BOUND": 1,
+  "MIN_EXPIRY_SECONDS": 1,
+  "PAKE_MAX_FAILURES_PER_SOUNDING": 10,
+  "PRIVACY_PATH": "/about/privacy",
+  "SECURITY_PATH": "/about/security",
+  "SUGGESTED_CODE_WORDS": 3,
+  "WS_PATH_TEMPLATE": "/api/soundings/{sounding_id}/ws",
+  "description": "Protocol constants with one source (crates/protocol). Anything a non-Rust client would otherwise hand-mirror lives here."
+}

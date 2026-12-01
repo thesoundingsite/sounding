@@ -1,0 +1,31 @@
+[package]
+name = "sounding-web-copy"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The copy catalog as per-locale Fluent sources plus the emitter that generates the typed Rust module: i18n/en.ftl is the auditable surface, src/generated.rs its committed projection"
+
+[dependencies]
+# The Fluent syntax parser, emit-time only: the emitter walks the AST and
+# generates plain Rust, so no fluent runtime ever reaches the wasm.
+fluent-syntax = "0.12"
+# Role, the one enum the interpolated entries select on — the same
+# one-source rule as the app's.
+sounding-protocol-core = { path = "../../crates/protocol-core" }
+
+[features]
+# Dev builds' locale preview: the
+# pseudo-locale compiled in as a selectable locale, and every carried
+# catalog offered whether or not its reviewer has signed off. On for
+# `trunk serve` and the round-trip test, never for the nix dist — off,
+# `xa`'s module and its match arms are cfg'd out of the wasm entirely and
+# only reviewed catalogs are offered.
+preview-locales = []
+
+# The round-trip test compiles the xa module, so it needs the feature; the
+# check runs this crate once more with it (nix/ci.sh).
+[[test]]
+name = "pseudo"
+required-features = ["preview-locales"]

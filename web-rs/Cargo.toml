@@ -1,0 +1,42 @@
+# The **frontend** workspace: Rust that runs in the browser. Split from the
+# engine workspace for the same lock reason relayd's workspace is: web-sys,
+# gloo, and Leptos resolve here, in an ordinary lock of their own, and never
+# enter the engine's — which carries no browser-API surface and
+# keeps none.
+#
+# Engine crates (sounding-peer, sounding-protocol, sounding-core) are consumed
+# by path; their dependencies resolve independently in this lock. That fresh
+# resolution is exactly where version skew hides, so version-sensitive crates
+# are pinned `=` where an external tool must match (wasm-bindgen ↔
+# nix/wasm-bindgen-cli.nix).
+#
+# polytune reaches this lock through `crates/core`, at the upstream commit
+# that manifest pins, with its own exact requirements (`aes =0.9.1`). Lock
+# movements are deliberate, named changes, never a wholesale `cargo update`;
+# every build runs `--locked`, exactly as the engine's does.
+[workspace]
+resolver = "3"
+members = ["copy", "driver", "app", "free", "pages", "prefs", "free-page", "run", "run-ui", "session"]
+
+# Unoptimized garbled circuits are ~80x slower than optimized ones, and the
+# run, session and free crates' tests play whole Soundings natively (17-22 s
+# each unoptimized). Optimize dependencies only, as the engine's workspace
+# does; our own crates stay unoptimized.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Line tables only, for our crates and their dependencies alike: backtraces
+# keep file and line, and the target dirs halve (a cold full build measured
+# 12 GB to 6.4 GB). Build scripts and proc macros get the same.
+# Nothing goes under profile.test: it inherits from dev, and diverging the
+# two would build every dependency twice.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.build-override]
+debug = "line-tables-only"
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+rust-version = "1.89"

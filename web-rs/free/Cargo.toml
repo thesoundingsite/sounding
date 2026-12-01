@@ -1,0 +1,51 @@
+[package]
+name = "sounding-web-free"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The free tier's run between two browsers with no server of ours: the two-lane data channel, the free RunLink, the signaler and the pairing (docs/free-tier.md)"
+
+[dependencies]
+# The confirm and run steps the free run drives over its own RunLink.
+sounding-web-run = { path = "../run" }
+# The engine's display-observer trait the run's trace is handed through.
+sounding-core = { path = "../../crates/core" }
+# The data channel's Messages seam, the engine transport over it, the
+# clock and the peer link.
+sounding-web-driver = { path = "../driver" }
+# The cryptographic layer's types (Party, Role, the envelope header size),
+# and deliberately not `sounding-protocol`, the relay's vocabulary.
+sounding-protocol-core = { path = "../../crates/protocol-core" }
+# The read buffer's lock: one reader pumps the channel at a time. `sync`
+# only, at the driver's locked line.
+tokio = { version = "1.48", default-features = false, features = ["sync"] }
+# The control lane's messages and, later, the sealed signals: JSON, at
+# the lines the app already locks.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The Sounding id's hash and HKDF's, at the line the lock already holds.
+sha2 = { version = "0.10", default-features = false }
+# `select` between the room, the connection and the clock. Runtime-free,
+# wasm-clean.
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+# Pairing: the sealed signals (ChaCha20-Poly1305 under an HKDF key from the
+# token), at the versions protocol-core already locks; and the peer vocabulary
+# the offer and answer carry candidates in.
+chacha20poly1305 = { version = "0.10.1", default-features = false, features = ["alloc"] }
+hkdf = "0.12"
+sounding-peer = { path = "../../crates/peer" }
+# The DERP signaler's one NaCl box: a DERP client proves its key to the server
+# by sealing its ClientInfo to the server's key. 0.9.1 is the newest stable on
+# crates.io (checked 2026-11-11) and rides aead 0.5 and curve25519-dalek 4, both
+# already locked. No default features: they pull getrandom in through aead, and
+# the caller supplies the nonce.
+crypto_box = { version = "0.9.1", default-features = false, features = ["salsa20", "alloc"] }
+
+[dev-dependencies]
+# The fakes: FakeChannel, FakeClock.
+sounding-web-driver = { path = "../driver", features = ["fakes"] }
+# The withholding pipe and frame counter the release-guard test uses.
+sounding-web-run = { path = "../run", features = ["test-support"] }
+tokio = { version = "1.48", features = ["macros", "rt", "sync", "time"] }

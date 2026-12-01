@@ -1,0 +1,101 @@
+[package]
+name = "sounding-web-app"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The Leptos web app, both entries path-routed over one bundle: the Respondent's join path rendered over the interactive driver's Screen stream, and the Initiator entry"
+
+[dependencies]
+# The session layer the page rides. The interactive driver and the
+# Screen/compute_screen module live there (framework-free, natively tested);
+# this crate stays thin rendering over the Screen stream plus the wasm-only
+# impls (sessionStorage lockout store, REST, the trace sink).
+sounding-web-session = { path = "../session" }
+# The relay-free parts of the run the session drives: the lockout and its
+# store seam, the trace bus the drawer reads.
+sounding-web-run = { path = "../run" }
+# The run's screens as components, shared with the free page.
+sounding-web-run-ui = { path = "../run-ui" }
+# Wire types the page speaks natively: Role, Fragment, SessionInfo, the
+# REST paths, the bound range — the one-source rule.
+sounding-protocol = { path = "../../crates/protocol" }
+# The wasm impls the driver's seams need on the page (socket, clock).
+sounding-web-driver = { path = "../driver" }
+# The approved copy, typed: the emitter's generated module from
+# i18n/en.ftl.
+sounding-web-copy = { path = "../copy" }
+# The preferences a browser holds: the locale and the appearance choice —
+# negotiation, the boot that applies each, and the header that carries both
+# controls. csr forwards below.
+sounding-web-prefs = { path = "../prefs" }
+# The storage twins' record shapes (lockout, pending checkout, session).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Leptos 0.8: 0.8.20 is the newest stable 0.8 on crates.io as of 2026-08-28 (0.9
+# exists only as alpha/beta), verified against the live registry before locking.
+leptos = "0.8"
+# The wasm panic hook: a panic prints its message and location to the browser
+# console before the bare `RuntimeError: unreachable` it would otherwise be.
+# Local console only, shipped in release too. Compiles natively (a stderr
+# fallback there), so not target-fenced.
+console_error_panic_hook = "0.1.7"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# Pinned to the CLI nix/wasm-bindgen-cli.nix builds, like the driver's:
+# trunk finds that CLI on PATH, and it hard-requires
+# this exact crate version.
+wasm-bindgen = "=0.2.127"
+# Date.now, for the countdown's elapsed-time interpolation only.
+js-sys = "0.3"
+# The clipboard write's promise, awaited so its outcome can be reported
+# (the driver's edge, same locked version).
+wasm-bindgen-futures = "0.4"
+# The page's own surface: location and sessionStorage, plus the create
+# form's entropy source (Crypto) and the link page's copy affordance
+# (Clipboard + the input select) and share sheet (ShareData).
+web-sys = { version = "0.3", features = [
+    "Clipboard",
+    "ShareData",
+    "Crypto",
+    "History",
+    "HtmlInputElement",
+    "Location",
+    "Navigator",
+    "Performance",
+    "Storage",
+    "Window",
+] }
+# The typed REST client — the generated progenitor client, wasm-fenced (only its
+# two WebSocket-upgrade endpoints are native-only, and this page has no use for
+# them). Behind the JoinApi seam, so the components never see it.
+relay-client = { path = "../../clients/relay-client" }
+# The fetch backend under the typed client; built per capability with the
+# bearer token in the default headers.
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+# The typed accounting client: the same generated progenitor shape as
+# relay-client, none of its endpoints WS-shaped so no target fence. Optional:
+# the `accounting` feature is what compiles the accounting flow in, and the
+# client with it.
+accounting-client = { path = "../../clients/accounting-client", optional = true }
+
+# Exactly one of leptos/csr (the trunk build, default — this is a browser page)
+# or leptos/ssr (the render tests: cargo test --no-default-features --features
+# ssr) may be on.
+[features]
+default = ["csr"]
+csr = ["leptos/csr", "sounding-web-prefs/csr"]
+ssr = ["leptos/ssr"]
+# The checkout split: off = the stub checkout compiled in; on = the
+# accounting flow compiled in and the stub out. The dist is the
+# configuration — no runtime flag.
+accounting = ["dep:accounting-client"]
+# The dev builds' locale preview: the pseudo-locale selectable and every carried
+# catalog offered, reviewed or not. On for `trunk serve` (Trunk.toml), never for
+# the nix dist.
+preview-locales = ["sounding-web-prefs/preview-locales"]
+
+[dev-dependencies]
+# The test runtime: current-thread, like the browser.
+tokio = { version = "1.48", features = ["macros", "rt"] }

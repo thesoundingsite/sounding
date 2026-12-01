@@ -1,0 +1,38 @@
+<!-- The lockup, for a site without the wasm: the logo and thesounding.site,
+     one link to the product. Paste it where the site's name goes, and link
+     theme.css, which colours the logo from the appearance choice and sets
+     the word in Space Grotesk (serve brand/ beside it). It is Lockup's own
+     render (web-rs/prefs/src/brand.rs; tests/render.rs pins the two
+     together), so change the component, never this copy alone. On a narrow
+     header, add lockup-steps to the class to let it step down as the
+     product's header does. -->
+<a href="https://thesounding.site/" aria-label="thesounding.site" class="lockup">
+  <svg viewBox="10.50 2.30 43.10 59.20" aria-hidden="true" class="logo">
+    <g transform="rotate(22 32 33)" class="logo-upper">
+      <path class="logo-ink" stroke-width="3.5" stroke-linecap="round" d="M42.25 8.25A14.5 14.5 0 1 0 32 33"></path>
+    </g>
+    <g transform="rotate(25 32 33)" class="logo-lower">
+      <path class="logo-ink logo-lower-ink" stroke-width="3.5" stroke-linecap="round" pathLength="1" d="M32 33A13.5 13.5 0 1 1 21.81 55.36"></path>
+      <path class="logo-accent logo-ping-arc logo-ping-1" stroke-width="1.75" stroke-linecap="round" d="M35.63 40.43A5.54 5.54 0 1 1 25.24 44.21"></path>
+      <path class="logo-accent logo-ping-arc logo-ping-2" stroke-width="1.75" stroke-linecap="round" d="M39.48 42.5A8.98 8.98 0 0 1 23.62 48.27"></path>
+      <path class="logo-accent logo-ping-arc logo-ping-3" stroke-width="1.75" stroke-linecap="round" d="M42.02 47.15A12.42 12.42 0 0 1 24.67 53.47"></path>
+      <circle class="logo-accent-fill logo-ping-dot" cx="30.5" cy="42.5" r="1.75"></circle>
+      <circle class="logo-wave logo-ping-wave-1" cx="30.5" cy="42.5" r="2" fill="none" opacity="0"></circle>
+      <circle class="logo-wave logo-ping-wave-2" cx="30.5" cy="42.5" r="2" fill="none" opacity="0"></circle>
+      <circle class="logo-wave logo-ping-wave-3" cx="30.5" cy="42.5" r="2" fill="none" opacity="0"></circle>
+    </g>
+    <path stroke-width="1.75" stroke-linecap="round" d="M27.98 23.56A35.44 35.44 0 0 1 44.44 28.34" class="logo-accent logo-echo-arc logo-echo-1"></path>
+    <path stroke-width="1.75" stroke-linecap="round" d="M27.44 19.75A39.24 39.24 0 0 1 46.94 25.41" class="logo-accent logo-echo-arc logo-echo-2"></path>
+    <path stroke-width="1.75" stroke-linecap="round" d="M28.26 15.97A43.04 43.04 0 0 1 48.26 21.77" class="logo-accent logo-echo-arc logo-echo-3"></path>
+    <circle cx="39.68" cy="13.99" r="1.75" class="logo-accent-fill logo-echo-dot"></circle>
+    <circle cx="39.68" cy="13.99" r="2" fill="none" opacity="0" class="logo-wave logo-echo-wave-1"></circle>
+    <circle cx="39.68" cy="13.99" r="2" fill="none" opacity="0" class="logo-wave logo-echo-wave-2"></circle>
+    <circle cx="39.68" cy="13.99" r="2" fill="none" opacity="0" class="logo-wave logo-echo-wave-3"></circle>
+  </svg>
+  <span class="lockup-word" aria-hidden="true">
+    <span class="lockup-the">the</span>
+    <span class="lockup-name">sounding</span>
+    <span class="lockup-dot"></span>
+    <span class="lockup-site">site</span>
+  </span>
+</a>

@@ -1,0 +1,364 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "AckMac": {
+      "description": "AckMac: 32 bytes as 64 lowercase hex characters.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "ClientMsg": {
+      "description": "Control messages, client → server, as WebSocket text frames.",
+      "oneOf": [
+        {
+          "description": "Must be the first message on the socket. `token` is the `creator_key` (Initiator) or `join_secret` (Respondent); the server infers the role and binds one live socket per party: a second socket for a slot whose socket is still live is refused (`slot_taken`), and a dead slot authenticates again.",
+          "properties": {
+            "token": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "hello"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "token",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Sent once the client has obtained the result bit. The Sounding is `COMPLETED` when both acks are recorded; a missing second ack after [`ACK_GRACE_SECONDS`] makes it `PARTIAL`.\n\n`mac` is [`result_ack_mac`] over this party's own capability token, so neither the peer nor a bystander can ack on its behalf, and the ack is pinned to one transcript of one attempt. relayd rejects a mismatch with [`ErrorCode::ProtocolViolation`] rather than recording the ack.",
+          "properties": {
+            "attempt": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "mac": {
+              "$ref": "#/definitions/AckMac"
+            },
+            "transcript_hash": {
+              "$ref": "#/definitions/TranscriptHash"
+            },
+            "type": {
+              "enum": [
+                "result_ack"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "attempt",
+            "mac",
+            "transcript_hash",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Sent, immediately before this client closes the socket, when key confirmation failed ([`pake::HandshakeError::CodeMismatch`]) — i.e. the two sides typed different codes, or somebody in the middle guessed wrong. The client will retry the *same* attempt with a re-typed code.\n\nThis exists so relayd can tell that disconnect apart from a mid-2PC death, which spends one of [`MAX_ATTEMPTS`]. A typo must not cost a metered attempt.\n\n**Chosen over a WebSocket close code**: close codes in the application range are a second, parallel vocabulary to the one relayd already parses, they are dropped whenever the socket dies badly or an intermediary rewrites the close, and they cannot be logged, counted and tested through the same path as every other client message. A control frame arrives in order, in band, and is already covered by the malformed-message handling.\n\nIt carries nothing but the attempt: **never** the code, never a hash of the code, never a count that a relay could use to tell how close a human is to their lockout. The relay is the adversary this whole exchange exists to defeat.\n\nrelayd's own tolerance is [`PAKE_MAX_FAILURES_PER_SOUNDING`] of these per room before it stops being generous and lets further retries spend attempts — a permissive backstop for honest users, never the security argument. The security argument is the client-side lockout at the same constant, which is the only one an adversarial relay cannot relax.",
+          "properties": {
+            "attempt": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "handshake_failed"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "attempt",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Sent, immediately after key confirmation succeeded, by a client that is about to enter its Bound. The mirror image of [`ClientMsg::HandshakeFailed`], and volunteered on exactly the same terms.\n\nIt exists because the relay cannot see confirmation rounds for itself. The envelope `seq` is the *socket's* numbering and does not restart when a browser retries a handshake over the same connection, so retry handshake frames are indistinguishable from engine frames on the wire. A client that wants the relay to know says so, in band, the way it already says the opposite.\n\nIt carries nothing but the attempt: **never** the code, never a hash of the code, never a count of how many times this client has tried. The relay is the adversary this whole exchange exists to defeat.\n\nrelayd counts it into [`metrics::HANDSHAKE_CONFIRMS_TOTAL`] and checks it against the running attempt exactly as it checks a failure report. It does not **verify** it — it cannot; the message carries no evidence by construction — and no peer ever sees it: a party's own `confirm` resolving already proves the counterparty participated with matching words.\n\nThe state machine turns on it in one way only. Key confirmation is mutual, so once one party has confirmed an attempt, the *other* party's [`ClientMsg::HandshakeFailed`] for that attempt is not believed: its disconnect is an ordinary one, never a free [`Transition::HandshakeRetry`]. Sending it costs the sender nothing: all it does is stop the counterparty's later failure claim for the same attempt from buying a free retry.",
+          "properties": {
+            "attempt": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "confirmed"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "attempt",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Sent by the Respondent immediately before the engine frame that lets the Initiator compute the result: the Respondent's output-wire shares (the Initiator is always the evaluator). From that frame on, a fresh attempt would be a second comparison against this Respondent, so relayd ends a run that then dies without an ack as `PARTIAL` ([`Transition::DroppedAfterRelease`]) instead of retrying it.\n\nIt goes out on the same socket as the frame, before it, and relayd handles a socket's text and binary messages in one ordered loop, so the release is recorded before the frame is forwarded.\n\nIt carries nothing but the attempt: never a share, never a hash of one. relayd cannot verify it and does not need to: a Respondent that sends it early only ends its own Sounding sooner, and the Respondent's own client refuses a further comparison regardless (`sounding_core::release`).",
+          "properties": {
+            "attempt": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "output_released"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "attempt",
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ErrorCode": {
+      "description": "Machine-readable error codes, shared by the WebSocket's [`ServerMsg::Error`] and the REST error body.",
+      "oneOf": [
+        {
+          "enum": [
+            "sounding_not_found",
+            "invalid_token"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Single-bind-while-live violation: this token's slot already has a *live* connection (`docs/protocol.md` §6). A dead slot re-auths.",
+          "enum": [
+            "slot_taken"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "A REST body failed validation — see [`CreateSoundingError`].",
+          "enum": [
+            "invalid_request"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The Sounding's TTL passed; it is `EXPIRED`.",
+          "enum": [
+            "sounding_expired"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Legal request, wrong lifecycle state (cancelling a `RUNNING` Sounding, joining a terminal one). The transition table is [`TRANSITIONS`].",
+          "enum": [
+            "wrong_state"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "A frame exceeded [`MAX_FRAME_BYTES`] or a direction exceeded [`MAX_BUFFERED_BYTES_PER_DIRECTION`].",
+          "enum": [
+            "buffer_overflow"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Malformed message, out-of-order Hello, binary frame before RUNNING, etc.",
+          "enum": [
+            "protocol_violation"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Too many requests or connections from this client's address (relayd's per-IP limits). Retry after the `Retry-After` the refusal carries; nothing about the Sounding changed.",
+          "enum": [
+            "rate_limited"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "Party": {
+      "description": "The two parties of a Sounding. Polytune party indices are fixed: Initiator = 0 (also the evaluator, `docs/protocol.md` §5), Respondent = 1.",
+      "enum": [
+        "initiator",
+        "respondent"
+      ],
+      "type": "string"
+    },
+    "Role": {
+      "description": "Which Bound a party holds. The Initiator picks their own at creation (`docs/product.md` §2: \"I have a ceiling\" = buyer-side, \"I have a floor\" = seller-side); the Respondent gets the other one by construction.",
+      "enum": [
+        "ceiling",
+        "floor"
+      ],
+      "type": "string"
+    },
+    "ServerMsg": {
+      "description": "Control messages, server → client, as WebSocket text frames.",
+      "oneOf": [
+        {
+          "description": "Successful auth reply to `Hello`, on a first connection and on every rejoin alike — a client that reconnects learns everything it needs from this one message.",
+          "properties": {
+            "attempt": {
+              "description": "The attempt now in progress (or about to start). A client that reconnects into a higher number knows its earlier attempt is dead: discard any engine state and start over.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "expires_in_seconds": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "party": {
+              "$ref": "#/definitions/Party"
+            },
+            "peer_present": {
+              "type": "boolean"
+            },
+            "role": {
+              "$ref": "#/definitions/Role",
+              "description": "This client's role, i.e. which Bound it will be asked for. The client must take it from here and infer it from nothing else (`docs/protocol.md` §5)."
+            },
+            "state": {
+              "$ref": "#/definitions/SoundingState"
+            },
+            "type": {
+              "enum": [
+                "welcome"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "attempt",
+            "expires_in_seconds",
+            "party",
+            "peer_present",
+            "role",
+            "state",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "peer_joined"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "peer_left"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "State transition announcement (both present ⇒ `RUNNING`, both acked ⇒ `COMPLETED`, grace expired ⇒ `PARTIAL`, …), carrying the attempt it belongs to. `RUNNING` with a new attempt number is the signal to restart the engine and the transcript hasher.",
+          "properties": {
+            "attempt": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "state": {
+              "$ref": "#/definitions/SoundingState"
+            },
+            "type": {
+              "enum": [
+                "state"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "attempt",
+            "state",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "code": {
+              "$ref": "#/definitions/ErrorCode"
+            },
+            "message": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SoundingState": {
+      "description": "Sounding lifecycle states (`docs/product.md` §3). Serialized in SCREAMING_SNAKE_CASE to match the docs' vocabulary.\n\n`COMPLETED`, `PARTIAL`, `EXPIRED` and `ABANDONED` are the four Outcomes of the glossary; `VOID` (payment never landed) and `CANCELLED` (Initiator pulled the plug pre-`RUNNING`) are stops that never produced one.",
+      "enum": [
+        "DRAFT",
+        "READY",
+        "LOBBY",
+        "RUNNING",
+        "COMPLETED",
+        "PARTIAL",
+        "EXPIRED",
+        "VOID",
+        "CANCELLED",
+        "ABANDONED"
+      ],
+      "type": "string"
+    },
+    "TranscriptHash": {
+      "description": "TranscriptHash: 32 bytes as 64 lowercase hex characters.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "description": "Control messages on a Sounding's WebSocket, as JSON text frames. Binary frames on the same socket carry Envelope-framed opaque 2PC payloads and are not described here: their layout is a binary codec (sounding_protocol's crate docs), pinned by cross-language frozen vectors rather than by a schema.",
+  "properties": {
+    "client_msg": {
+      "$ref": "#/definitions/ClientMsg"
+    },
+    "server_msg": {
+      "$ref": "#/definitions/ServerMsg"
+    }
+  },
+  "title": "SoundingWireMessages",
+  "type": "object"
+}

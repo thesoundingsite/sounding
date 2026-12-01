@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- The same <main id="app"> root as every page, so styles.css's
+     `main` rules apply to the same structure. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>What we store</title>
+    <link data-trunk rel="css" href="../../web/src/theme.css" />
+    <link data-trunk rel="css" href="../../web/src/styles.css" />
+    <!-- The AI:X badge images the footer shows (web-rs/prefs/footer.rs),
+         where the dist ships them too. -->
+    <link data-trunk rel="copy-dir" href="../prefs/0rwx" data-target-path="wasm/pages/0rwx" />
+    <!-- The icons and the wordmark's font (prefs/brand/README.md), where the
+         dist ships them too; theme.css loads the font from beside itself. -->
+    <link data-trunk rel="copy-dir" href="../prefs/brand" data-target-path="wasm/pages/brand" />
+    <link rel="icon" href="/wasm/pages/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/wasm/pages/brand/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/wasm/pages/brand/favicon-16.png" type="image/png" sizes="16x16" />
+    <link rel="apple-touch-icon" href="/wasm/pages/brand/apple-touch-icon.png" />
+    <!-- The appearance choice, applied before the first paint (the file
+         says why it runs here and why it is a file, not inline). A
+         blocking script: no async, defer or module. -->
+    <script data-trunk src="../prefs/theme.js"></script>
+  </head>
+  <body>
+    <header id="page-header"></header>
+    <main id="app"></main>
+    <footer id="page-footer"></footer>
+  </body>
+</html>

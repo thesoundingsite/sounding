@@ -1,0 +1,28 @@
+[package]
+name = "sounding-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The Sounding 2PC engine: the only crate that links against polytune"
+
+[dependencies]
+polytune = { git = "https://github.com/sine-fdn/polytune", rev = "d092101830eb51c6c731e2bda2aabc3d8ee7ac35" }
+# The cryptographic layer of the wire protocol and nothing above it: the
+# engine speaks Party, Role, the PAKE, the sealed frames and the transcript,
+# and never a REST or WebSocket DTO, so its closure carries no schema derive.
+sounding-protocol-core = { path = "../protocol-core" }
+
+# Nothing in this crate calls getrandom itself any more (the lobby nonce that
+# did is retired); the dependency stays so the wasm32 section below can ask
+# for the browser backend of the getrandom polytune and the PAKE pull in.
+getrandom = "0.3"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# `crypto.getRandomValues`, the browser's system RNG. Needs
+# `RUSTFLAGS='--cfg getrandom_backend="wasm_js"'` as well — see the crate docs
+# and the wasm32 lines of nix/ci.sh and nix/join-dist.nix.
+getrandom = { version = "0.3", features = ["wasm_js"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }

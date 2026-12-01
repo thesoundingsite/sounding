@@ -1,0 +1,30 @@
+[package]
+name = "accounting-client"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The Sounding accounting API's Rust client: committed progenitor output, generated from contract/accounting-openapi.json"
+
+# `src/lib.rs` is generated. Everything here is what that generated code needs
+# to compile; nothing else belongs in this manifest.
+
+# progenitor documents every method with a ```ignore usage sketch inside a
+# `/** … */` block comment, which rustdoc then tries to collect as a doctest.
+# `relay-client` turns them off for the same reason.
+[lib]
+doctest = false
+
+[dependencies]
+progenitor-client = "0.14"
+# 0.13, not 0.12: `progenitor-client` 0.14 requires `reqwest 0.13.2`, and the
+# generated code hands its types straight to that crate.
+reqwest = { version = "0.13", default-features = false, features = [
+    "json",
+    "stream",
+] }
+serde = { workspace = true }
+# `SoundingState` is protocol's own, not a copy progenitor minted — see
+# `client-gen`'s `REPLACEMENTS`.
+sounding-protocol = { path = "../../crates/protocol" }

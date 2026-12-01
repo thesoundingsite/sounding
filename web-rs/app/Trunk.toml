@@ -1,0 +1,34 @@
+# The app's dev server: :8081 beside the dev relayd's :8080. index.html is the
+# build target; the serve fallback carries /s/… paths to it, where main.rs's
+# path routing mounts the join app. REST goes through this proxy so the page's
+# fetches are same-origin; the WebSockets connect to relayd directly.
+#
+# Trunk needs the wasm-bindgen CLI from nix/wasm-bindgen-cli.nix on PATH
+# and the repo-standard getrandom cfg — see web-rs/Cargo.toml's README
+# lines.
+# Dev builds preview every locale: the pseudo-locale selectable, and every
+# carried catalog offered whether or not its reviewer has signed off — so the
+# language control, `lang`, title, and layout are walkable under any catalog,
+# drafts included. The nix dist never passes this feature.
+[build]
+features = ["preview-locales"]
+
+[serve]
+port = 8081
+
+# REST only: trunk cannot carry HTTP and WebSocket proxies on one
+# prefix (identical axum routes conflict, loudly). The relay WebSocket
+# connects to relayd directly in dev — see
+# websocket_url's dev branch in src/app.rs; the packaged product is
+# served by relayd itself, where same-origin needs no help.
+[[proxy]]
+backend = "http://127.0.0.1:8080/api/"
+
+# accountingd: /account/ is HTTP-only — accounting has no WebSocket
+# upgrade — so one trunk proxy covers it and the wasm client's same-origin
+# base URL works in dev.
+# accountingd's own default bind is 127.0.0.1:8081, which is THIS
+# server's port: run it on :8082 in dev
+# (ACCOUNTINGD_BIND=127.0.0.1:8082), matching this backend.
+[[proxy]]
+backend = "http://127.0.0.1:8082/account/"

@@ -1,0 +1,143 @@
+[package]
+name = "sounding-client"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The reusable non-browser Sounding client — and the thin house-demo binary that drives it: creates via the ordinary API, settles with the operator token, plays its side to completion"
+
+# The demo binary keeps the product's name for the operator-run counterparty:
+# the *library* is where the house name would be wrong, so the crate is
+# `sounding-client` and the binary stays `house-demo`.
+[[bin]]
+name = "house-demo"
+path = "src/main.rs"
+required-features = ["native"]
+
+# The house is the one crate deliberately allowed to move the engine lock,
+# because it takes the generated client and grows a TLS stack. Every other
+# entry resolves through `sounding-core`.
+[dependencies]
+sounding-protocol = { path = "../protocol" }
+# The peer vocabulary (the data channel's label, SignalPayload,
+# TransportPath): its own crate, so the browser driver takes it without
+# reaching through this one. Re-exported as
+# `peer`, the path the native transports use.
+sounding-peer = { path = "../peer" }
+# The 2PC engine under `native_client` (`confirm` / `ConfirmedSession::run`)
+# — the same code path the e2e suites drive, which is the code-parity proof.
+sounding-core = { path = "../core", optional = true }
+# The REST half: committed progenitor output, generated from
+# `contract/openapi.json`, an engine-workspace member (`clients/`). Its
+# closure (progenitor-client, reqwest 0.13 and the TLS stack below) was the
+# first sanctioned movement of the engine lock.
+relay-client = { path = "../../clients/relay-client", optional = true }
+# The accounting half, for a house that pays with an account API key rather
+# than the operator token: the sibling committed client, same progenitor and
+# reqwest closure, so it adds no package to the engine lock.
+accounting-client = { path = "../../clients/accounting-client", optional = true }
+clap = { version = "4", features = ["derive", "env"], optional = true }
+getrandom = { version = "0.3", optional = true }
+# 0.13, not 0.12: `relay-client` hands its request types straight to reqwest,
+# and two reqwest majors in one graph do not typecheck.
+#
+# `rustls-no-provider` rather than a roots feature, because reqwest 0.13 has
+# none: it dropped 0.12's `rustls-tls-webpki-roots` and its `rustls` feature
+# means aws-lc-rs plus `rustls-platform-verifier` — the *system* store, which
+# is what the house deliberately does not trust. So the house builds one
+# `rustls::ClientConfig` of its own (webpki roots, plus `--extra-ca`) and
+# hands the same one to both stacks: reqwest through
+# `tls_backend_preconfigured`, tokio-tungstenite through its `Connector`. One
+# root store, hermetic, no system store, and the extra CA cannot reach one
+# stack without reaching the other.
+reqwest = { version = "0.13", default-features = false, features = [
+    "json",
+    "rustls-no-provider",
+], optional = true }
+# The root store itself. Both already resolve through `tokio-tungstenite`'s
+# webpki-roots feature and reqwest's rustls one, so naming them here adds no
+# package to the lock. `ring` is the crypto provider, named on purpose rather
+# than left to whatever else in the graph happens to enable one — and
+# deliberately not the aws-lc-rs that reqwest's `rustls` feature would have
+# picked. `std` is also what puts `rustls::pki_types::pem` — the `--extra-ca`
+# reader — in reach.
+#
+# webpki-roots stays on 0.26, the major `tokio-tungstenite` already resolves,
+# so the two stacks share one bundle instead of trusting two.
+rustls = { version = "0.23", default-features = false, features = [
+    "ring",
+    "std",
+    "tls12",
+    "logging",
+], optional = true }
+webpki-roots = { version = "0.26", optional = true }
+# `sync` for the channels the WebRTC callbacks hand their events over —
+# executor-agnostic, which is what makes it safe for the shared wasm32 layer.
+# `time` — the retry pause and the deadline the lobby wait is bounded by — is
+# native-driver policy, so it rides the `native` feature (with the
+# multi-thread runtime) rather than the base: the shared layer stays inside
+# tokio's wasm32-supported subset by construction.
+tokio = { version = "1", features = ["macros", "sync"] }
+# The native WebRTC stack: pure Rust, for its supply-chain posture, at the
+# cost of a large closure (69 lock additions when it entered, no pin moved).
+# It enters *here* and nowhere else — `sounding-core`
+# stays webrtc-free because it also compiles to wasm32, and the browser brings
+# its own WebRTC.
+webrtc = { version = "0.14", optional = true }
+# The byte buffer webrtc-rs's detached data channels read and write.
+bytes = { version = "1", optional = true }
+# The relay channel (`native_client`), on the same root store as the REST
+# half. `rustls-tls-webpki-roots` is what makes a `wss://` URL
+# connect at all, and it is the hermetic choice: the roots are the compiled-in
+# webpki bundle, never the system store.
+# A caller that needs a different root set hands its own connector to
+# [`native_client::confirm_within_with_roots`].
+tokio-tungstenite = { version = "0.28", default-features = false, features = [
+    "connect",
+    "handshake",
+    "rustls-tls-webpki-roots",
+], optional = true }
+futures-util = { version = "0.3", optional = true }
+serde_json = { workspace = true }
+
+# This crate's suites drive `native_client` against stand-in relays inside the
+# crate. Its acceptance against a *real* relayd over a throwaway Postgres
+# runs outside this tree: relayd cannot be linked from anywhere in the engine
+# workspace.
+[dev-dependencies]
+# `test-util` for the paused clock the write-stall test runs on.
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time", "test-util"] }
+
+# `native` is the I/O half in one word: the transports, the TLS stack, the
+# orchestration root, the binary. The crate without it is the shared
+# wasm32-clean layer — `peer` plus the wire-spelling re-exports —
+# kept honest by the wasm canary line in nix/ci.sh.
+[features]
+default = ["native"]
+native = [
+    "dep:sounding-core",
+    "dep:relay-client",
+    "dep:accounting-client",
+    "dep:clap",
+    "dep:getrandom",
+    "dep:reqwest",
+    "dep:rustls",
+    "dep:webpki-roots",
+    "dep:webrtc",
+    "dep:bytes",
+    "dep:tokio-tungstenite",
+    "dep:futures-util",
+    "tokio/net",
+    "tokio/rt-multi-thread",
+    "tokio/time",
+]
+
+# The two stand-in-relay suites drive `native_client` against relays that die
+# or splice; neither target exists in the shared-layer configuration.
+[[test]]
+name = "native_client"
+required-features = ["native"]
+
+[[test]]
+name = "splicing_relay"
+required-features = ["native"]

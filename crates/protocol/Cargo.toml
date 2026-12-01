@@ -1,0 +1,26 @@
+[package]
+name = "sounding-protocol"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Shared wire types for the Sounding: envelopes, session states, WS/REST message shapes"
+
+[dependencies]
+# The cryptographic layer — the PAKE-authenticated channel, the sealed frames,
+# the transcript, the check words, the link fragment and the types they are
+# spelled in — with its schema derives turned on, because the DTOs below embed
+# those types and must be able to describe them. Everything the core exports
+# is re-exported here, so `sounding_protocol::…` names all of it.
+sounding-protocol-core = { path = "../protocol-core", features = ["schemars"] }
+# The schema derive behind every generated client. It feeds
+# `contract/openapi.json` through the API trait and `contract/ws-schema.json`
+# directly, and it is pinned to 0.8 because that is what dropshot re-exports —
+# the two must agree or the trait cannot name these types. Target-independent
+# by construction: it emits data, it does not link anything, so the wasm32
+# build is untouched.
+schemars = "0.8"
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

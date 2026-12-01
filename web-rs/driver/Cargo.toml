@@ -1,0 +1,81 @@
+[package]
+name = "sounding-web-driver"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The browser seams over web-sys: the clock, the WebSocket, and the WebRTC peer link and data-channel transport"
+
+[dependencies]
+# The wire vocabulary the data-channel transport speaks: the Envelope and the
+# frame cap. A path edge into the engine workspace, resolved fresh in this lock;
+# on wasm32 it needs the repo-standard getrandom backend cfg, which the
+# nix/ci.sh wasm check line carries.
+sounding-protocol = { path = "../../crates/protocol" }
+# The peer vocabulary the seams speak, shared with the native client's
+# `rtc.rs`: the data channel's label, SignalPayload and TransportPath.
+sounding-peer = { path = "../../crates/peer" }
+# `sync` only, matching the engine's locked 1.48 line: the one runtime-free
+# piece proved browser-usable, and all the impls' callback-to-pull
+# queues need.
+tokio = { version = "1.48", default-features = false, features = ["sync"] }
+# The engine's Transport trait, the thing the data-channel transport implements.
+# Links polytune, at the upstream commit crates/core pins — see the
+# workspace Cargo.toml.
+sounding-core = { path = "../../crates/core" }
+# `future::select` for the data channel's write-stall deadline, raced
+# against the write. Runtime-free, wasm-clean.
+futures-util = { version = "0.3", default-features = false }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# Pinned to the CLI nix/wasm-bindgen-cli.nix builds: the CLI hard-requires
+# the exact crate version, and trunk/the nix wasm builds run that CLI.
+wasm-bindgen = "=0.2.127"
+# `Performance.now()`, the driver's monotonic clock in a browser; the
+# WebSocket surface the socket seam fronts; and the
+# RTCPeerConnection/RTCDataChannel surface the peer link fronts.
+web-sys = { version = "0.3", features = [
+    "Performance",
+    "Window",
+    "BinaryType",
+    "CloseEvent",
+    "MessageEvent",
+    "WebSocket",
+    "RtcConfiguration",
+    "RtcDataChannel",
+    "RtcDataChannelEvent",
+    "RtcDataChannelInit",
+    "RtcDataChannelType",
+    "RtcIceCandidate",
+    "RtcIceCandidateInit",
+    "RtcIceConnectionState",
+    "RtcIceServer",
+    "RtcIceTransportPolicy",
+    "RtcPeerConnection",
+    "RtcPeerConnectionIceEvent",
+    "RtcPeerConnectionState",
+    "RtcSdpType",
+    "RtcSessionDescription",
+    "RtcSessionDescriptionInit",
+    "RtcStatsReport",
+] }
+# Awaiting JS promises (offer/answer/getStats settlements) as Rust futures;
+# released in lockstep with the wasm-bindgen pin above.
+wasm-bindgen-futures = "0.4"
+# `Uint8Array`, the synchronous view a binary frame's ArrayBuffer is read
+# through. Already in this lock via wasm-bindgen-futures.
+js-sys = "0.3"
+# The browser timer under `Clock::sleep_ms`.
+gloo-timers = { version = "0.4", features = ["futures"] }
+
+[features]
+# The shared test doubles (`fakes.rs`), for consumers' native tests — the
+# session crate tests over FakeSocket/FakeClock and the peer fakes instead of
+# growing twins of them. Test support only, never on by default, and no frozen
+# seam moves with it.
+fakes = []
+
+[dev-dependencies]
+# The test runtime: current-thread, like the browser the fakes stand in for.
+tokio = { version = "1.48", features = ["macros", "rt"] }

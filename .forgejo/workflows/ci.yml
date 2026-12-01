@@ -1,0 +1,73 @@
+# nix/ci.sh on every push to any branch, inside a pinned nixos/nix image
+# (the runner is a VM with docker and nothing else). Everything nix and
+# cargo runs as an unprivileged user; the Nix store and cargo's registry
+# and target directories persist on two named volumes, which the runner
+# must allow (`container.valid_volumes` in its runner-config.yml).
+name: ci
+on:
+  push:
+    branches: ["**"]
+jobs:
+  ci:
+    runs-on: docker
+    container:
+      image: docker.io/nixos/nix:2.34.8
+      volumes:
+        - sounding-ci-nix-2.34.8:/nix
+        - sounding-ci-cargo:/cache
+    env:
+      NIX_CONFIG: |
+        experimental-features = nix-command flakes
+        accept-flake-config = true
+        max-jobs = 1
+        cores = 2
+      CARGO_BUILD_JOBS: "2"
+      CARGO_HOME: /cache/cargo
+    steps:
+      - name: the unprivileged user
+        run: |
+          set -euo pipefail
+          for mount in /nix /cache; do
+            grep -q " $mount " /proc/mounts || {
+              echo "$mount is not a volume mount: the runner ignored it" >&2
+              exit 1
+            }
+          done
+          echo 'ci:x:1000:1000:ci:/home/ci:/bin/bash' >> /etc/passwd
+          echo 'ci:x:1000:' >> /etc/group
+          mkdir -p /home/ci /cache
+          [ "$(stat -c %u /nix/var/nix/db)" = 1000 ] || chown -R 1000:1000 /nix
+          [ "$(stat -c %u /cache)" = 1000 ] || chown -R 1000:1000 /cache
+          chown 1000:1000 /home/ci "$GITHUB_WORKSPACE"
+          profile="$(readlink -f /root/.nix-profile)"
+          cat > /usr/bin/as-ci <<X
+          #!/bin/sh
+          exec chroot --userspec=1000:1000 / /usr/bin/env -C "\$PWD" \\
+            HOME=/home/ci USER=ci LOGNAME=ci \\
+            PATH=$profile/bin:/usr/bin:/bin "\$@"
+          X
+          chmod +x /usr/bin/as-ci
+          /usr/bin/as-ci id
+      - name: checkout
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # With the job's token, so a private repository clones too.
+          auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          /usr/bin/as-ci git -c http.extraheader="AUTHORIZATION: basic $auth" \
+            clone --quiet --depth 1 --branch "$GITHUB_REF_NAME" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          /usr/bin/as-ci git log --oneline -1
+          # The three workspaces' target directories live on the cache
+          # volume, apart from the operator repository's.
+          /usr/bin/as-ci mkdir -p /cache/target/public-ci/engine /cache/target/public-ci/web-rs /cache/target/public-ci/api
+          /usr/bin/as-ci ln -s /cache/target/public-ci/engine target
+          /usr/bin/as-ci ln -s /cache/target/public-ci/web-rs web-rs/target
+          /usr/bin/as-ci ln -s /cache/target/public-ci/api api/target
+      - name: check
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          /usr/bin/as-ci nix develop -c nix/ci.sh

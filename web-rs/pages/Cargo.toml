@@ -1,0 +1,36 @@
+[package]
+name = "sounding-web-pages"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The /privacy and /security pages as Leptos: the approved copy consumed as sounding-web-copy's generated consts"
+
+[dependencies]
+leptos = "0.8"
+# The wasm panic hook: a panic prints its message and location to the browser
+# console before the bare `RuntimeError: unreachable` it would otherwise be.
+# Local console only, shipped in release too. Compiles natively (a stderr
+# fallback there), so not target-fenced.
+console_error_panic_hook = "0.1.7"
+# The approved copy, typed: the emitter's generated module from i18n/en.ftl.
+sounding-web-copy = { path = "../copy" }
+# The preferences a browser holds: the locale and the appearance choice,
+# shared with the app.
+sounding-web-prefs = { path = "../prefs" }
+
+# Exactly one of leptos/csr (the trunk build) or leptos/ssr (the render
+# tests: cargo test --no-default-features --features ssr) may be on.
+[features]
+default = ["csr"]
+csr = ["leptos/csr", "sounding-web-prefs/csr"]
+ssr = ["leptos/ssr"]
+# The dev builds' locale preview: xa selectable, drafts offered.
+preview-locales = ["sounding-web-prefs/preview-locales"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# Pinned to the CLI nix/wasm-bindgen-cli.nix builds, like the app's and
+# the driver's: trunk finds that CLI on PATH, and it hard-requires this
+# exact crate version.
+wasm-bindgen = "=0.2.127"

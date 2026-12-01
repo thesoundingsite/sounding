@@ -1,0 +1,22 @@
+[package]
+name = "sounding-api"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The Sounding REST + WebSocket API, declared once as a dropshot API trait"
+
+[dependencies]
+# The whole point of this crate. Current upstream: this workspace's lock is
+# not the engine's, so the engine's pins put no ceiling on it
+# (docs/architecture.md, "Why two workspaces").
+dropshot = "0.17.1"
+# dropshot's pin, and therefore `sounding-protocol`'s. The two must agree or
+# the trait cannot name the protocol types.
+schemars = "0.8"
+semver = "1"
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The wire types. Consumed across the workspace split by path; its own
+# dependencies resolve independently in this lock.
+sounding-protocol = { path = "../../crates/protocol" }

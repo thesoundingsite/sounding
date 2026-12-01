@@ -1,0 +1,437 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Sounding API",
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/api/soundings": {
+      "post": {
+        "summary": "Create a Sounding.",
+        "description": "Returns the two capability tokens in plaintext — the only time they ever appear that way (`docs/privacy.md` §1).\n\nThe Sounding is inserted in `DRAFT`. While the payments flag is off it is driven straight to `READY`, through the same transition a settlement event uses, so the seam is a feature flag rather than a rewrite. Either way the response carries the resulting state, which is the only thing the shell branches checkout-vs-link on.",
+        "operationId": "create_sounding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSoundingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSoundingResponse"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/soundings/{sounding_id}/cancel": {
+      "post": {
+        "summary": "The Initiator pulls a pre-`RUNNING` Sounding: `CANCELLED`.",
+        "description": "Authorized by the creator key (`Authorization: Bearer`).",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sounding_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundingStatus"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/soundings/{sounding_id}/decline": {
+      "post": {
+        "summary": "The Respondent declines at the consent screen: `ABANDONED`.",
+        "description": "Authorized by the join secret (`Authorization: Bearer`).\n\n`docs/product.md` §4. No partial information leaks: the Sounding stops before anything ran.",
+        "operationId": "decline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sounding_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundingStatus"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/soundings/{sounding_id}/info": {
+      "get": {
+        "summary": "What the join/consent screen and the link page may render.",
+        "description": "Authorized by either party's capability (`Authorization: Bearer` with the creator key or the join secret), and answered for that party.\n\nReading this does **not** bind a slot: binding happens at WebSocket auth, so a Respondent can read the terms and decline without ever occupying the Sounding.",
+        "operationId": "info",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sounding_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/soundings/{sounding_id}/settle": {
+      "post": {
+        "summary": "A settlement event about the order a `DRAFT` Sounding is.",
+        "description": "The Sounding lands in `READY` or `VOID`. Webhook-shaped — an event about an order, authorized by a capability, as `Authorization: Bearer`: the operator token (the house client), the accounting service's token (it settles on a user's behalf after spending their credit), or the creator key (the stub checkout's buttons). The creator key settles only on a deployment with no accounting token configured: create is unauthenticated, so where a credit pays for a Sounding the creator key cannot be what settles it. A provider's signed webhook would be one more authorization behind the same seam. Anything else — the join secret included, a Respondent is never a payer — is refused before the order is touched.",
+        "operationId": "settle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sounding_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundingStatus"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/soundings/{sounding_id}/ws": {
+      "get": {
+        "summary": "The relay channel: an upgrade to the Sounding's WebSocket.",
+        "description": "The first client message MUST be a text `ClientMsg::Hello`; the server replies `ServerMsg::Welcome`, or `ServerMsg::Error` and a close. Text frames carry `ClientMsg`/`ServerMsg`; binary frames carry `Envelope`-framed opaque 2PC payloads, relayed verbatim. None of that is describable in OpenAPI — a channel endpoint documents the upgrade, not the messages — so the message schemas ride their own artifact, `contract/ws-schema.json`, generated from the same Rust types.",
+        "operationId": "sounding_ws",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sounding_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Negotiating protocol upgrade from HTTP/1.1 to WebSocket"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-dropshot-websocket": {}
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateSoundingRequest": {
+        "description": "`POST /api/soundings` body. Only the role is required; the expiry carries the product's default so a minimal client can post `{\"role\":\"ceiling\"}`.\n\nThere is deliberately no free text here — no label and no self-declared inviter name — because context travels out of band with the invite link and a self-declared name on an unauthenticated invite is a spoofing surface dressed up as trust. Nothing a human types about the *Sounding* reaches us — only the role, the expiry, and hashes of the capability tokens (`docs/privacy.md` §1).",
+        "type": "object",
+        "properties": {
+          "expiry_seconds": {
+            "default": 259200,
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "role": {
+            "description": "Which Bound the *Initiator* holds. The Respondent gets the other.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "CreateSoundingResponse": {
+        "description": "Response to `POST /api/soundings`.",
+        "type": "object",
+        "properties": {
+          "creator_key": {
+            "description": "Initiator's capability token. Shown once; never derivable again.",
+            "type": "string"
+          },
+          "join_secret": {
+            "description": "Respondent's capability token; rides the invite URL fragment only.",
+            "type": "string"
+          },
+          "join_url": {
+            "description": "Convenience: the full invite link, per [`join_url`].",
+            "type": "string"
+          },
+          "sounding_id": {
+            "type": "string"
+          },
+          "state": {
+            "description": "The state the Sounding was created in. `READY` while payments are off; `DRAFT` when settlement is still owed — which is how the shell knows to show the checkout instead of the link page, without ever being told the server's payments flag.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SoundingState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "creator_key",
+          "join_secret",
+          "join_url",
+          "sounding_id",
+          "state"
+        ]
+      },
+      "Error": {
+        "description": "Error information from a response.",
+        "type": "object",
+        "properties": {
+          "error_code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "request_id"
+        ]
+      },
+      "Party": {
+        "description": "The two parties of a Sounding. Polytune party indices are fixed: Initiator = 0 (also the evaluator, `docs/protocol.md` §5), Respondent = 1.",
+        "type": "string",
+        "enum": [
+          "initiator",
+          "respondent"
+        ]
+      },
+      "Role": {
+        "description": "Which Bound a party holds. The Initiator picks their own at creation (`docs/product.md` §2: \"I have a ceiling\" = buyer-side, \"I have a floor\" = seller-side); the Respondent gets the other one by construction.",
+        "type": "string",
+        "enum": [
+          "ceiling",
+          "floor"
+        ]
+      },
+      "SessionInfo": {
+        "description": "What the join/consent screen may render (`docs/product.md` §2, step 4) — and nothing more. There is no peer identity here, no token, and nothing Bound-adjacent. There is no free text either: the consent screen tells a Respondent what role they hold and what will be revealed, and is honest that it carries no context about the deal, because we hold none.\n\nServed by `GET /api/soundings/{id}/info` (see [`info_path`]) to a caller that presents a capability token. Reading it does **not** bind a slot: binding happens at WebSocket auth, so a Respondent can read the terms, decline, and never occupy the Sounding.",
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "expires_at": {
+            "description": "RFC 3339, UTC. For display.",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "description": "Seconds left, server-computed. For the countdown, so a skewed client clock cannot make the deadline look wrong (`docs/product.md` §4).",
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "party": {
+            "description": "Which party the presented token makes the caller.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Party"
+              }
+            ]
+          },
+          "role": {
+            "description": "The caller's own role — the Bound *they* will be asked for.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          },
+          "sounding_id": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SoundingState"
+          }
+        },
+        "required": [
+          "attempt",
+          "expires_at",
+          "expires_in_seconds",
+          "party",
+          "role",
+          "sounding_id",
+          "state"
+        ]
+      },
+      "SettleRequest": {
+        "description": "`POST /api/soundings/{id}/settle` body (see [`settle_path`]). The reply is a [`SoundingStatus`], like cancel/decline: the state the Sounding landed in is the whole answer.",
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/SettlementOutcome"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "SettlementOutcome": {
+        "description": "How an order settled. The vocabulary is closed and maps one-to-one onto the state machine's payment arrows: an order settles or it does not, and everything else (abandonment, cancellation, expiry) is already some other transition's business.",
+        "type": "string",
+        "enum": [
+          "succeeded",
+          "failed"
+        ]
+      },
+      "SoundingState": {
+        "description": "Sounding lifecycle states (`docs/product.md` §3). Serialized in SCREAMING_SNAKE_CASE to match the docs' vocabulary.\n\n`COMPLETED`, `PARTIAL`, `EXPIRED` and `ABANDONED` are the four Outcomes of the glossary; `VOID` (payment never landed) and `CANCELLED` (Initiator pulled the plug pre-`RUNNING`) are stops that never produced one.",
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "READY",
+          "LOBBY",
+          "RUNNING",
+          "COMPLETED",
+          "PARTIAL",
+          "EXPIRED",
+          "VOID",
+          "CANCELLED",
+          "ABANDONED"
+        ]
+      },
+      "SoundingStatus": {
+        "description": "Reply to cancel, decline and settle: the Sounding's state afterwards.",
+        "type": "object",
+        "properties": {
+          "sounding_id": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SoundingState"
+          }
+        },
+        "required": [
+          "sounding_id",
+          "state"
+        ]
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

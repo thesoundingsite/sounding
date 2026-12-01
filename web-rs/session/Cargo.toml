@@ -1,0 +1,45 @@
+[package]
+name = "sounding-web-session"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The browser session layer: the relay channel, the attempt loop and the session rules, over the driver's seams"
+
+[dependencies]
+# The wire vocabulary the relay channel speaks: ClientMsg/ServerMsg, the
+# Envelope, ws_path, result_ack_mac. A path edge into the engine workspace,
+# resolved fresh in this lock; on wasm32 it needs the repo-standard
+# getrandom backend cfg, which the nix/ci.sh wasm check line carries.
+sounding-protocol = { path = "../../crates/protocol" }
+# The handshake, the engine and the `Transport` trait — all wasm-clean, run as
+# plain Rust inside the wasm module. Links polytune, at the upstream commit
+# crates/core pins — see the workspace Cargo.toml.
+sounding-core = { path = "../../crates/core" }
+# The frozen seams (WsSocket, Clock) the relay channel is written
+# against.
+sounding-web-driver = { path = "../driver" }
+# The relay-free parts of the run: the lockout, the transcript recorder,
+# the trace bus, the error type.
+sounding-web-run = { path = "../run" }
+# The wire format is JSON text frames; same crate, same locked version as
+# the driver's edge.
+serde_json = "1"
+# `Either`/`ready` for the router's recv (the sync-checked future, so a second
+# concurrent recv fails at call time instead of queueing), and the deadline
+# races the attempt loop runs. Runtime-free, wasm-clean, already in this lock
+# via the driver.
+futures-util = { version = "0.3", default-features = false }
+# The parked recv's wake-up: `oneshot` between the pump and the engine's
+# pull, matching the engine's locked 1.48 line. Already in this lock.
+tokio = { version = "1.48", default-features = false, features = ["sync"] }
+
+[dev-dependencies]
+# The driver's shared test doubles — the session's decision paths are
+# tested natively over the same fakes the driver's are.
+sounding-web-driver = { path = "../driver", features = ["fakes"] }
+# The paired in-memory pipe the real-handshake tests run over.
+sounding-web-run = { path = "../run", features = ["test-support"] }
+# The test runtime: current-thread, like the browser the fakes stand in for.
+tokio = { version = "1.48", features = ["macros", "rt", "time"] }

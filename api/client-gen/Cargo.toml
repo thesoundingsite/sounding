@@ -1,0 +1,27 @@
+[package]
+name = "client-gen"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Generates clients/relay-client from contract/openapi.json and clients/accounting-client from contract/accounting-openapi.json — one generator, two targets"
+
+[dependencies]
+# The generator, called as a library rather than through its `cargo-progenitor`
+# CLI. The CLI formats its output through rustfmt with `wrap_comments` and
+# `normalize_doc_attributes`, which are nightly-only options: against the
+# flake's stable toolchain it parses the document perfectly well and then
+# panics with `Unstable("wrap_comments, normalize_doc_attributes")`.
+# `prettyplease` formats the same tokens with no rustfmt at all.
+progenitor = "0.14"
+prettyplease = "0.2"
+syn = "2"
+openapiv3 = "2"
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The no-op checks read the committed documents' paths from the API crates
+# that emit them, so the literals here cannot silently disagree with them.
+sounding-api = { path = "../relay" }
+accounting-api = { path = "../accounting" }

@@ -1,0 +1,25 @@
+# This tree's whole check on GitHub, on every push: nix/ci.sh, the same
+# script the Forgejo workflow (`.forgejo/workflows/ci.yml`) and a person
+# run, inside the flake's dev shell. Nix comes from nix/github-install-nix.sh
+# (the upstream installer, pinned by hash); every action is pinned by commit.
+name: ci
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      CARGO_BUILD_JOBS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: nix
+        run: nix/github-install-nix.sh
+      - name: check
+        run: nix develop -c nix/ci.sh

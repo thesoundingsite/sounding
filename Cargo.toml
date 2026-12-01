@@ -1,0 +1,41 @@
+# The **engine** workspace: the 2PC engine, the house that drives it, the
+# shared wire vocabulary and the two committed generated clients
+# (`clients/`). Its lock is never `cargo update`d wholesale and always built
+# `--locked`: every movement in it is a deliberate, named change
+# (CONTRIBUTING.md). polytune comes from upstream by git commit, pinned in
+# `crates/core/Cargo.toml`.
+#
+# relayd builds in a workspace of its own, outside this tree, with its own
+# ordinary lock, so relayd's dependency tree can move without touching those
+# pins — and so relayd's dependency closure demonstrably contains no 2PC
+# engine, which is the trust boundary the split mirrors
+# (`docs/architecture.md` §2).
+[workspace]
+resolver = "3"
+members = ["crates/*", "clients/*"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+rust-version = "1.89"
+
+# Unoptimized garbled circuits are ~80x slower than optimized ones, which turns
+# the boundary sweep into a 76-second test. Optimize dependencies only; our own
+# crates stay unoptimized.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Line tables only, for our crates and their dependencies alike: backtraces
+# keep file and line, and the target dirs halve (a cold full build measured
+# 12 GB to 6.4 GB). Build scripts and proc macros get the same.
+# Nothing goes under profile.test: it inherits from dev, and diverging the
+# two would build every dependency twice.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.build-override]
+debug = "line-tables-only"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

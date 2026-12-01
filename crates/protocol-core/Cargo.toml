@@ -1,0 +1,61 @@
+[package]
+name = "sounding-protocol-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The cryptographic layer of the Sounding wire protocol: the PAKE-authenticated channel and its sealed frames, the transcript and result-ack MAC, the check words, the link fragment, and the types they are spelled in"
+
+[features]
+default = []
+# `JsonSchema` for `Party`, `Role`, `TranscriptHash` and `AckMac`, so the
+# crate above (`sounding-protocol`) can embed them in the DTOs that feed
+# `contract/openapi.json` and `contract/ws-schema.json`. Off by default: a
+# consumer of the crypto alone never links a schema derive.
+schemars = ["dep:schemars"]
+
+[dependencies]
+# The PAKE-authenticated channel (`pake.rs`). Adding these moved no existing
+# entry in `Cargo.lock`, which is the rule that keeps `--locked` builds
+# working (CONTRIBUTING.md, "never run a wholesale `cargo update`").
+#
+# - `spake2` (RustCrypto PAKEs, the magic-wormhole implementation), with
+#   `default-features = false` so it does not pull `rand_core/getrandom`, i.e.
+#   `getrandom 0.2`, which needs a different wasm32 opt-in than the rest of the
+#   tree. We hand it the system RNG ourselves.
+# - `chacha20poly1305` for the sealed frames, at the version relayd and
+#   polytune already share.
+# - `hkdf` for the key schedule, `hmac`/`sha2` (already here) for key
+#   confirmation and the transcript.
+# - `unicode-normalization` for NFC, so two humans typing the same code on
+#   different keyboards derive the same key.
+chacha20poly1305 = { version = "0.10.1", default-features = false, features = [
+    "alloc",
+] }
+hkdf = "0.12"
+hmac = "0.12"
+rand_core = { version = "0.6", default-features = false }
+# The schema derive behind every generated client. It feeds
+# `contract/openapi.json` through the API trait and `contract/ws-schema.json`
+# directly, and it is pinned to 0.8 because that is what dropshot re-exports —
+# the two must agree or the trait cannot name these types. Target-independent
+# by construction: it emits data, it does not link anything, so the wasm32
+# build is untouched. Optional here, behind the `schemars` feature.
+schemars = { version = "0.8", optional = true }
+serde = { workspace = true }
+sha2 = "0.10"
+spake2 = { version = "0.4.0", default-features = false }
+unicode-normalization = { version = "0.1", default-features = false }
+
+# The PAKE's ephemeral scalar, on both targets — the same backend
+# `crates/core` asks for, for the same reason.
+getrandom = "0.3"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# `crypto.getRandomValues`, the browser's system RNG. Needs
+# `RUSTFLAGS='--cfg getrandom_backend="wasm_js"'` as well — see
+# the wasm32 lines of nix/ci.sh and nix/join-dist.nix.
+getrandom = { version = "0.3", features = ["wasm_js"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

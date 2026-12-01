@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- The free page's shell (docs/free-tier.md): the static
+     host serves this and the bundle beside it, nothing else. Paths are
+     relative so the page works under any prefix. about/privacy/ and
+     about/security/ are this same file with its paths climbing two
+     directories (nix/free-dist.nix); main.rs picks the page off the
+     pathname. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Free Sounding</title>
+    <meta
+      name="description"
+      content="A free Sounding: find out whether a deal is possible without either of you revealing your number. Your browsers connect directly, so each of you sees the other's IP address."
+    />
+    <link data-trunk rel="css" href="../../web/src/theme.css" />
+    <link data-trunk rel="css" href="../../web/src/styles.css" />
+    <!-- The AI:X badge images the footer shows (web-rs/prefs/footer.rs),
+         where the dist ships them too. -->
+    <link data-trunk rel="copy-dir" href="../prefs/0rwx" data-target-path="wasm/0rwx" />
+    <!-- The icons and the wordmark's font (prefs/brand/README.md), where the
+         dist ships them too; theme.css loads the font from beside itself. -->
+    <link data-trunk rel="copy-dir" href="../prefs/brand" data-target-path="wasm/brand" />
+    <link rel="icon" href="./wasm/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./wasm/brand/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="./wasm/brand/favicon-16.png" type="image/png" sizes="16x16" />
+    <link rel="apple-touch-icon" href="./wasm/brand/apple-touch-icon.png" />
+    <script>
+      try {
+        var choice = localStorage.getItem("theme");
+        if (choice === "light" || choice === "dark") {
+          document.documentElement.setAttribute("data-theme", choice);
+        }
+      } catch (e) {}
+    </script>
+    <!-- The deployment config: inline JSON. -->
+    <script type="application/json" id="deployment">
+      {
+        "derpmap": "https://tailcat.dev/derpmap.json",
+        "stun": [
+          "stun:stun.cloudflare.com:3478",
+          "stun:stun.nextcloud.com:443",
+          "stun:stunserver2025.stunprotocol.org:3478"
+        ],
+        "paid_url": "https://thesounding.site/"
+      }
+    </script>
+  </head>
+  <body>
+    <header id="page-header"></header>
+    <main id="app"></main>
+    <footer id="page-footer"></footer>
+  </body>
+</html>

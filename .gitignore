@@ -1,0 +1,21 @@
+# Every cargo workspace's build directory, at any depth — the engine one at
+# this root, `web-rs/`, `api/`, and any workspace added later.
+target/
+# The local development dist: a symlink to a nix build result, never committed
+# (`nix build .#web-dist-cut -o web/dist`).
+web/dist
+# trunk output in the frontend workspace (the app and pages dev builds);
+# the packaged dist is assembled by nix, never committed.
+web-rs/*/dist/
+# nix build results left by a bare `nix build`.
+result
+result-*
+# `backtranslate-catalog <tag>` writes its review sheet here, beside the
+# catalog it reviews, unless told another directory; regenerable output,
+# never committed.
+web-rs/copy/review/
+# devenv/direnv state and the pre-commit config a devenv shell links into
+# place: per-machine, and its logs carry local paths.
+.devenv/
+.direnv/
+.pre-commit-config.yaml

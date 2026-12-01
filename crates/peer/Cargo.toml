@@ -1,0 +1,20 @@
+[package]
+name = "sounding-peer"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The peer half of a WebRTC data channel: its label, the usability gate, the payloads a peer connection hands its signaler, and the path an open channel takes; shared by the native client and the browser driver"
+
+# Nothing but serde for the payloads' wire spelling. No runtime, no clock,
+# no I/O, and no Sounding wire: this crate compiles for wasm32 as it is,
+# which is what lets the browser driver and the native client share it.
+[dependencies]
+serde = { workspace = true }
+
+[dev-dependencies]
+# The tests spell the payloads as a signaler would carry them.
+serde_json = { workspace = true }
+# The tests judge the usability gate against the relay channel's real frame
+# cap and envelope header, not copies of them.
+sounding-protocol = { path = "../protocol" }

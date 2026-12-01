@@ -1,0 +1,50 @@
+[package]
+name = "relay-client"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The Sounding API's Rust client: committed progenitor output, generated from contract/openapi.json"
+
+# `src/lib.rs` is generated. Everything here is what that generated code needs
+# to compile; nothing else belongs in this manifest.
+
+# progenitor documents every method with a ```ignore usage sketch inside a
+# `/** … */` block comment. rustfmt indents those blocks to match the code,
+# which turns the whole comment into an indented markdown code block — so
+# rustdoc extracts English prose as a doctest and it does not parse. The
+# examples were never meant to run (they are `ignore`), so there is nothing to
+# lose by not collecting them.
+[lib]
+doctest = false
+#
+# A member of the *engine* workspace: `crates/sounding-client` consumes this
+# crate by path, so these dependencies are in the engine lock.
+[dependencies]
+progenitor-client = "0.14"
+# 0.13, not 0.12: `progenitor-client` 0.14 requires `reqwest 0.13.2`, and the
+# generated code hands its types straight to that crate — two reqwest majors in
+# one graph do not typecheck. `crates/sounding-client` is still on 0.12 and aligns when
+# it moves onto this client.
+reqwest = { version = "0.13", default-features = false, features = [
+    "json",
+    "stream",
+] }
+serde = { workspace = true }
+# The shared enums are `sounding-protocol`'s own, not copies progenitor minted
+# — see `client-gen`'s `REPLACEMENTS`.
+sounding-protocol = { path = "../../crates/protocol" }
+
+# The channel method's `Sec-WebSocket-Key`. Both are already in both locks at
+# these majors, so nothing new resolves anywhere. (The house never calls that
+# method — its WebSocket half stays on `sounding-client::native_client`, which is
+# the code-parity proof — but the endpoint is in the document, so the client
+# has the method and it has to compile.) Native-only because the endpoint
+# that uses it is: the WebSocket-upgrade method is fenced to native
+# targets by the generator (`client-gen`'s relay target), which is what
+# lets a browser page consume the rest of this client on reqwest's fetch
+# backend.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+base64 = "0.22"
+rand = "0.9"
