@@ -69,8 +69,18 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/wasm
-    cp web-rs/pkg-free/sounding_web_free.js $out/wasm/
-    cp web-rs/pkg-free/sounding_web_free_bg.wasm $out/wasm/
+    # The bundle's two files are named by their content, so a release never
+    # reuses a URL: GitHub Pages lets a browser keep any file for ten
+    # minutes, and a cached JS glue with a newer wasm (or the reverse)
+    # fails at start. The wasm first, then the glue, which names it.
+    wasm_hash=$(sha256sum web-rs/pkg-free/sounding_web_free_bg.wasm | cut -c1-16)
+    wasm_name=sounding_web_free_bg-$wasm_hash.wasm
+    cp web-rs/pkg-free/sounding_web_free_bg.wasm $out/wasm/$wasm_name
+    grep -q "'sounding_web_free_bg.wasm'" web-rs/pkg-free/sounding_web_free.js
+    sed "s|'sounding_web_free_bg.wasm'|'$wasm_name'|" web-rs/pkg-free/sounding_web_free.js > glue.js
+    grep -q "'$wasm_name'" glue.js
+    js_name=sounding_web_free-$(sha256sum glue.js | cut -c1-16).js
+    cp glue.js $out/wasm/$js_name
     cp web/src/theme.css $out/wasm/theme.css
     cp web/src/styles.css $out/wasm/free.css
     # The AI:X badge images the footer mounts over (web-rs/prefs/footer.rs);
@@ -92,9 +102,9 @@ stdenv.mkDerivation {
         -e 's|<link data-trunk rel="css" href="[^"]*/styles.css" />|<link rel="stylesheet" href="./wasm/free.css" />|' \
         -e '/rel="copy-dir"[^>]*\/0rwx"/d' \
         -e '/rel="copy-dir"[^>]*\/brand"/d' \
-        -e 's|</head>|  <script type="module">import init from "./wasm/sounding_web_free.js"; init();</script>\n  </head>|' \
+        -e "s|</head>|  <script type=\"module\">import init from \"./wasm/$js_name\"; init();</script>\\n  </head>|" \
         web-rs/free-page/index.html > $out/index.html
-    grep -q 'wasm/sounding_web_free.js' $out/index.html
+    grep -q "wasm/$js_name" $out/index.html
     grep -q 'wasm/theme.css' $out/index.html
     grep -q 'wasm/free.css' $out/index.html
     if grep -q 'data-trunk' $out/index.html; then
