@@ -4,6 +4,7 @@
 //! the only place either number appears, and it must stay that way.
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::time::Duration;
 
@@ -45,7 +46,14 @@ struct DuplexTransport {
     send_seq: Cell<u64>,
     recv_seq: Cell<u64>,
     transcript: RefCell<TranscriptHasher>,
+    /// A deviating party: rewrites the first outgoing frame it returns
+    /// `Some` for, and only that one. `None` is an honest side.
+    tamper: Option<Tamper>,
+    tampered: Cell<bool>,
 }
+
+/// One frame's rewrite: `None` leaves the frame as it was.
+type Tamper = Box<dyn Fn(&[u8]) -> Option<Vec<u8>>>;
 
 /// The only way this transport can fail. Carries no payload and no Bound.
 #[derive(Debug)]
@@ -83,9 +91,15 @@ impl DuplexTransport {
 impl Transport for DuplexTransport {
     type Error = SessionDied;
 
-    async fn send(&self, to: Party, frame: Vec<u8>) -> Result<(), SessionDied> {
+    async fn send(&self, to: Party, mut frame: Vec<u8>) -> Result<(), SessionDied> {
         if !self.survives_one_frame().await {
             return Err(SessionDied);
+        }
+        if !self.tampered.get()
+            && let Some(rewrite) = self.tamper.as_ref().and_then(|tamper| tamper(&frame))
+        {
+            frame = rewrite;
+            self.tampered.set(true);
         }
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
@@ -129,6 +143,8 @@ fn duplex_pair(die_after: (Option<usize>, Option<usize>)) -> (DuplexTransport, D
         send_seq: Cell::new(0),
         recv_seq: Cell::new(0),
         transcript: RefCell::new(TranscriptHasher::new()),
+        tamper: None,
+        tampered: Cell::new(false),
     };
     (side(tx_a, rx_a, die_after.0), side(tx_b, rx_b, die_after.1))
 }
@@ -385,6 +401,283 @@ async fn the_circuit_variant_follows_the_initiators_role_not_the_partys() {
                 "{party:?} in a {} Sounding picked the wrong circuit",
                 initiator_role.as_str()
             );
+        }
+    }
+}
+
+/// The register shape of a compiled circuit, as far as its output frames show
+/// it: the register count, the result register, and every output register.
+struct OutputShape {
+    reg_count: usize,
+    result_reg: usize,
+    output_regs: BTreeSet<usize>,
+}
+
+/// `frame` with the result register's entry blanked, if it is an "output
+/// wire shares" frame for `shape`; `None` for any other frame.
+///
+/// polytune sends that frame as a bincode (legacy: fixed-width, little-endian)
+/// `Vec<Option<(bool, Mac)>>` with one slot per register: a u64 length, then
+/// per slot a tag byte, 0 for `None` or 1 followed by the share bit and a
+/// 16-byte MAC. Exactly the output registers are `Some`. The masked-input
+/// frame has the same layout but is `Some` at the input registers, and a
+/// register circuit reuses registers, so the result register's index alone
+/// does not tell the two apart: the whole set of `Some` slots does.
+fn blank_result_share(frame: &[u8], shape: &OutputShape) -> Option<Vec<u8>> {
+    let len = u64::from_le_bytes(frame.get(..8)?.try_into().ok()?);
+    if len != shape.reg_count as u64 {
+        return None;
+    }
+    let mut at = 8;
+    let mut present = BTreeSet::new();
+    let mut result_slot = None;
+    for reg in 0..shape.reg_count {
+        let width = match *frame.get(at)? {
+            0 => 1,
+            1 => 18,
+            _ => return None,
+        };
+        if width == 18 {
+            present.insert(reg);
+            if reg == shape.result_reg {
+                result_slot = Some(at);
+            }
+        }
+        at += width;
+    }
+    if at != frame.len() || present != shape.output_regs {
+        return None;
+    }
+    let slot = result_slot?;
+    let mut blanked = frame[..slot].to_vec();
+    blanked.push(0);
+    blanked.extend_from_slice(&frame[slot + 18..]);
+    Some(blanked)
+}
+
+/// The Initiator's Role in every deviation test.
+const DEVIATION_INITIATOR_ROLE: Role = Role::Ceiling;
+
+/// The register shape of the circuit `party` compiles in a deviation test.
+fn output_shape_of(party: Party) -> OutputShape {
+    let variant = circuit_variant(party, Role::of(party, DEVIATION_INITIATOR_ROLE));
+    let program = sounding_core::engine::compile_circuit(DEFAULT_CIRCUIT, variant)
+        .expect("the default circuit compiles");
+    let register = program.circuit.unwrap_register_ref();
+    OutputShape {
+        reg_count: register.max_reg_count,
+        result_reg: register.output_regs.last().expect("an output").0 as usize,
+        output_regs: register.output_regs.iter().map(|r| r.0 as usize).collect(),
+    }
+}
+
+/// A Sounding in which `deviant` sends its share of the result as `None`
+/// instead of its authenticated share. Returns the honest side's outcome, and
+/// whether the rewrite actually happened.
+async fn result_share_withheld_by(deviant: Party) -> (Result<bool, CoreError>, bool) {
+    let shape = output_shape_of(deviant);
+    deviating_run(
+        deviant,
+        Box::new(move |frame| blank_result_share(frame, &shape)),
+    )
+    .await
+}
+
+/// A Sounding in which `deviant` rewrites the first outgoing frame `tamper`
+/// returns `Some` for. Returns the honest side's outcome, and whether the
+/// rewrite actually happened.
+async fn deviating_run(deviant: Party, tamper: Tamper) -> (Result<bool, CoreError>, bool) {
+    let initiator_role = DEVIATION_INITIATOR_ROLE;
+    let (ceiling, floor) = (250_000, 100_000);
+    let variant = |party| circuit_variant(party, Role::of(party, initiator_role));
+
+    let (mut initiator, mut respondent) = duplex_pair((None, None));
+    match deviant {
+        Party::Initiator => initiator.tamper = Some(tamper),
+        Party::Respondent => respondent.tamper = Some(tamper),
+    }
+    let (honest, dishonest) = match deviant {
+        Party::Initiator => (&respondent, &initiator),
+        Party::Respondent => (&initiator, &respondent),
+    };
+    let bound_of = |party| match Role::of(party, initiator_role) {
+        Role::Ceiling => ceiling,
+        Role::Floor => floor,
+    };
+    let honest_party = deviant.peer();
+    let honest_run = async {
+        let outcome = run_sounding_with(
+            DEFAULT_CIRCUIT,
+            honest_party,
+            variant(honest_party),
+            bound_of(honest_party),
+            honest,
+            None,
+        )
+        .await;
+        // Hang up, as a client does when its run ends, so the deviant is not
+        // left waiting for a frame that will never come.
+        honest.to_peer.lock().await.take();
+        outcome
+    };
+    let dishonest_run = run_sounding_with(
+        DEFAULT_CIRCUIT,
+        deviant,
+        variant(deviant),
+        bound_of(deviant),
+        dishonest,
+        None,
+    );
+    let (outcome, _) = tokio::time::timeout(Duration::from_secs(60), async {
+        tokio::join!(honest_run, dishonest_run)
+    })
+    .await
+    .expect("the run ends");
+    (outcome, dishonest.tampered.get())
+}
+
+#[tokio::test]
+async fn a_withheld_result_share_is_a_deviation_not_a_flipped_answer() {
+    // An authenticated share sent as `None` must not be skipped: skipping it
+    // leaves the honest side holding its own share alone, which is the true
+    // answer XOR the deviant's share bit — a bit the deviant knows. The
+    // deviant learns the true answer and chooses whether the honest side sees
+    // it negated, while both acks and the check words still agree.
+    for deviant in [Party::Respondent, Party::Initiator] {
+        let (outcome, tampered) = result_share_withheld_by(deviant).await;
+        assert!(
+            tampered,
+            "{deviant:?}: no output-shares frame was rewritten"
+        );
+        match outcome {
+            Err(e) => assert_eq!(
+                e.kind(),
+                "counterparty_deviation",
+                "{deviant:?} withheld its result share: {e}"
+            ),
+            Ok(_) => panic!(
+                "{deviant:?} withheld its result share and the other side \
+                 still reported an answer"
+            ),
+        }
+    }
+}
+
+/// Bytes in one encrypted garbled row with two parties: the bincode (legacy)
+/// plaintext `(bool, Vec<Mac>, Label)` is 1 + 8 + 2 * 16 + 16 = 57 bytes, and
+/// ChaCha20-Poly1305 adds a 16-byte tag.
+const GARBLED_ROW_BYTES: usize = 57 + 16;
+
+/// `frame` with every row of its first garbled gate made undecryptable, if it
+/// is a "preprocessed gates" frame; `None` for any other frame.
+///
+/// polytune sends that frame as a bincode (legacy: fixed-width, little-endian)
+/// `Vec<GarbledGate>`, a gate being four `Vec<u8>` rows: a u64 gate count,
+/// then per row a u64 length and the ciphertext. The whole frame has to parse
+/// as exactly that, every row [`GARBLED_ROW_BYTES`] long. The evaluator
+/// decrypts one row of each gate and we cannot know which, so all four of the
+/// first gate's rows lose their tag.
+fn corrupt_first_garbled_gate(frame: &[u8]) -> Option<Vec<u8>> {
+    let gates = u64::from_le_bytes(frame.get(..8)?.try_into().ok()?);
+    if gates == 0 {
+        return None;
+    }
+    let row_slot = 8 + GARBLED_ROW_BYTES;
+    let expected = (gates as usize).checked_mul(4 * row_slot)?.checked_add(8)?;
+    if frame.len() != expected {
+        return None;
+    }
+    for row in 0..4 * gates as usize {
+        let at = 8 + row * row_slot;
+        let len = u64::from_le_bytes(frame[at..at + 8].try_into().ok()?);
+        if len != GARBLED_ROW_BYTES as u64 {
+            return None;
+        }
+    }
+    let mut corrupted = frame.to_vec();
+    for row in 0..4 {
+        corrupted[8 + row * row_slot + row_slot - 1] ^= 1;
+    }
+    Some(corrupted)
+}
+
+#[tokio::test]
+async fn an_undecryptable_garbled_row_is_a_deviation_not_a_crash() {
+    // The garbler (the Respondent, polytune's party 1; the evaluator is party
+    // 0) sends the garbled gates; the evaluator decrypts one row of each. A row
+    // that does not decrypt is the garbler's doing, and must come back as an
+    // error the evaluator can report, not a panic: in the browser a panic
+    // traps the wasm page.
+    let deviant = Party::Respondent;
+    let (outcome, tampered) = deviating_run(deviant, Box::new(corrupt_first_garbled_gate)).await;
+    assert!(tampered, "no garbled-gates frame was rewritten");
+    match outcome {
+        Err(e) => assert_eq!(
+            e.kind(),
+            "counterparty_deviation",
+            "the garbler sent an undecryptable row: {e}"
+        ),
+        Ok(_) => panic!("the garbler sent an undecryptable row and the evaluator still answered"),
+    }
+}
+
+/// `frame` with a mask claimed for the last register, if it is a "masked
+/// inputs" frame for `shape` whose last register has none; `None` for any
+/// other frame.
+///
+/// polytune sends that frame as a bincode (legacy: fixed-width, little-endian)
+/// `Vec<Option<bool>>` with one slot per register: a u64 length, then per slot
+/// a tag byte, 0 for `None` or 1 followed by the bit. A register circuit puts
+/// its inputs in the first registers, so the last one is never an input.
+fn claim_mask_for_last_register(frame: &[u8], shape: &OutputShape) -> Option<Vec<u8>> {
+    let len = u64::from_le_bytes(frame.get(..8)?.try_into().ok()?);
+    if len != shape.reg_count as u64 {
+        return None;
+    }
+    let mut at = 8;
+    let mut last_slot = 0;
+    let mut any = false;
+    for _ in 0..shape.reg_count {
+        last_slot = at;
+        at += match *frame.get(at)? {
+            0 => 1,
+            1 if matches!(frame.get(at + 1)?, 0 | 1) => {
+                any = true;
+                2
+            }
+            _ => return None,
+        };
+    }
+    if at != frame.len() || !any || frame[last_slot] != 0 {
+        return None;
+    }
+    let mut claimed = frame[..last_slot].to_vec();
+    claimed.extend_from_slice(&[1, 0]);
+    Some(claimed)
+}
+
+#[tokio::test]
+async fn a_mask_for_a_register_that_is_no_input_is_a_deviation_not_a_crash() {
+    // The evaluator (the Initiator, polytune's party 0) broadcasts a mask per
+    // input register it owns; the garbler answers each mask with that input's
+    // label. A mask for a register that is no input has no label to answer
+    // with, and must come back as an error, not an out-of-bounds panic.
+    let deviant = Party::Initiator;
+    let shape = output_shape_of(deviant);
+    let (outcome, tampered) = deviating_run(
+        deviant,
+        Box::new(move |frame| claim_mask_for_last_register(frame, &shape)),
+    )
+    .await;
+    assert!(tampered, "no masked-inputs frame was rewritten");
+    match outcome {
+        Err(e) => assert_eq!(
+            e.kind(),
+            "counterparty_deviation",
+            "the evaluator masked a register that is no input: {e}"
+        ),
+        Ok(_) => {
+            panic!("the evaluator masked a register that is no input and the garbler answered")
         }
     }
 }
