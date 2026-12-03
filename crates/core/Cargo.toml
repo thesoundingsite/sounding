@@ -7,7 +7,10 @@ rust-version.workspace = true
 description = "The Sounding 2PC engine: the only crate that links against polytune"
 
 [dependencies]
-polytune = { git = "https://github.com/sine-fdn/polytune", rev = "d092101830eb51c6c731e2bda2aabc3d8ee7ac35" }
+# polytune v0.2.0-alpha.5 plus our fix for two panics on a deviating
+# party's bytes (sine-fdn/polytune#614), from our fork until upstream merges
+# it. Back to sine-fdn/polytune then.
+polytune = { git = "https://github.com/nshalman/polytune", rev = "d50d787995161b32ee9f1acfb23ec3d8b3428f43" }
 # The cryptographic layer of the wire protocol and nothing above it: the
 # engine speaks Party, Role, the PAKE, the sealed frames and the transcript,
 # and never a REST or WebSocket DTO, so its closure carries no schema derive.
