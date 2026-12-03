@@ -185,9 +185,14 @@ impl CoreError {
             MpcError::InvalidInputMacForInst(_)
             | MpcError::InvalidOutputMac(_)
             | MpcError::InvalidOutputLabel(_)
-            // Two masks for one input instruction: with two parties, only the
-            // peer can cause this.
-            | MpcError::ConflictingInputMask(_) => {
+            // A garbled row that does not decrypt fails the same kind of
+            // check: an authentication tag only the garbler could have broken.
+            | MpcError::InvalidGarbledRowForInst(_)
+            // Two masks for one input instruction, or a mask for something
+            // that is not the sender's input: with two parties, only the peer
+            // can cause this.
+            | MpcError::ConflictingInputMask(_)
+            | MpcError::UnexpectedInputMask(_) => {
                 CoreError::counterparty_deviation(format!("mpc: {e:?}"))
             }
             // Missing shares, missing gates, instructions without inputs: these
@@ -370,6 +375,8 @@ mod tests {
         for e in [
             MpcError::InvalidInputMacForInst(3),
             MpcError::ConflictingInputMask(3),
+            MpcError::UnexpectedInputMask(3),
+            MpcError::InvalidGarbledRowForInst(3),
         ] {
             let mapped = CoreError::from_polytune(polytune::Error::MpcError(e));
             assert_eq!(mapped.kind(), "counterparty_deviation");
