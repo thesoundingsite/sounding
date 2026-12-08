@@ -552,10 +552,10 @@ fn deleting_an_account_says_what_goes_and_what_stays() {
 
 #[test]
 fn the_security_pages_counterparty_line_carries_the_not_yet_hardened_caveat() {
-    // docs/protocol.md §3: privacy against a deviating counterparty is
-    // claimed, correctness of the bit is not yet (approved 2026-11-30).
+    // docs/protocol.md §3: neither privacy nor correctness of the bit is
+    // claimed against modified code yet (approved 2026-12-08).
     assert_eq!(
         copy::security::THREAT_COUNTERPARTY,
-        "The other person. Even if they change their browser's code to cheat, they can't learn your number. They can stop the comparison, and the person who created the Sounding can stop it after seeing the answer, before you see it (see below). The comparison isn't yet hardened against someone who changes their code to make your answer come out wrong, so for now use it where a wrong answer would cost little."
+        "The other person. They can stop the comparison, and the person who created the Sounding can stop it after seeing the answer, before you see it (see below). The comparison is designed so they can't learn your number or change your answer, but it isn't yet hardened against someone who changes their browser's code, so for now use it where a wrong answer, or the other person learning your number, would cost little."
     );
 }

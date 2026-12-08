@@ -874,8 +874,8 @@ security-intro = Two browsers compare numbers using a cryptographic protocol (ga
 
 security-threat-title = Who could see what
 
-# docs/protocol.md §3: the counterparty row — privacy holds against deviation; correctness of the answer is not claimed yet (pinned in tests/pins.rs).
-security-threat-counterparty = The other person. Even if they change their browser's code to cheat, they can't learn your number. They can stop the comparison, and the person who created the Sounding can stop it after seeing the answer, before you see it (see below). The comparison isn't yet hardened against someone who changes their code to make your answer come out wrong, so for now use it where a wrong answer would cost little.
+# docs/protocol.md §3: the counterparty row — neither privacy nor correctness is claimed against modified code yet (pinned in tests/pins.rs).
+security-threat-counterparty = The other person. They can stop the comparison, and the person who created the Sounding can stop it after seeing the answer, before you see it (see below). The comparison is designed so they can't learn your number or change your answer, but it isn't yet hardened against someone who changes their browser's code, so for now use it where a wrong answer, or the other person learning your number, would cost little.
 
 # docs/protocol.md §3: our relay, honest-but-curious.
 security-threat-relay-honest = Our server, even if it reads every message that passes through it. It sees sealed messages and the exchange that sealed them, so it can't learn either number or the answer; the answer is only ever computed in your browsers. It does see who connected and when, message sizes, how far each comparison got, and whether your browsers reported that the check words matched.
