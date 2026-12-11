@@ -7,10 +7,11 @@ rust-version.workspace = true
 description = "The Sounding 2PC engine: the only crate that links against polytune"
 
 [dependencies]
-# polytune upstream main: v0.2.0-alpha.5 plus sine-fdn/polytune#614 (a
-# deviating party's corrupt garbled row or stray input mask is an error, not
-# a panic), unreleased. Back to a release tag once one includes it.
-polytune = { git = "https://github.com/sine-fdn/polytune", rev = "cfd61f8877ce0259a53e2c8362f55b2062f30741" }
+# polytune upstream main: v0.2.0-alpha.5 plus sine-fdn/polytune#614 and #615
+# (a deviating party's corrupt garbled row, stray input mask or malformed
+# message is an error, not a panic), unreleased. Back to a release tag once
+# one includes them.
+polytune = { git = "https://github.com/sine-fdn/polytune", rev = "0c34fe71d6ccd8819c597ab966a012dac1fbe35d" }
 # The cryptographic layer of the wire protocol and nothing above it: the
 # engine speaks Party, Role, the PAKE, the sealed frames and the transcript,
 # and never a REST or WebSocket DTO, so its closure carries no schema derive.

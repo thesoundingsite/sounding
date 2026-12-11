@@ -1550,7 +1550,7 @@ dependencies = [
 [[package]]
 name = "polytune"
 version = "0.2.0-alpha.5"
-source = "git+https://github.com/sine-fdn/polytune?rev=cfd61f8877ce0259a53e2c8362f55b2062f30741#cfd61f8877ce0259a53e2c8362f55b2062f30741"
+source = "git+https://github.com/sine-fdn/polytune?rev=0c34fe71d6ccd8819c597ab966a012dac1fbe35d#0c34fe71d6ccd8819c597ab966a012dac1fbe35d"
 dependencies = [
  "aes",
  "bincode",

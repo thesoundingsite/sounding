@@ -2,5 +2,5 @@
 # for `importCargoLock`'s `outputHashes` (a lock pins a git commit, not its
 # contents). One place, so every build that reads a lock agrees.
 {
-  "polytune-0.2.0-alpha.5" = "sha256-C6z52OljZEkF9/ph4BL+Ik9L8zDcyCjIAaE6y97Lh+w=";
+  "polytune-0.2.0-alpha.5" = "sha256-Yd3mXAsAuCVB6uw2JHy7N2U3YwdJ9oXbIbhP/jLTd/Y=";
 }
