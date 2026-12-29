@@ -231,12 +231,8 @@ fn classify_opaque(
 /// `faand::Error::ChannelErr` — a transport failure wrapped by preprocessing.
 const PREPROCESSING_TRANSPORT_PREFIXES: &[&str] = &["ChannelErr", "EmptyMsg"];
 /// `faand::Error` variants that indicate a bad call rather than a bad peer.
-const PREPROCESSING_INTERNAL_PREFIXES: &[&str] = &[
-    "EmptyVector",
-    "ConversionErr",
-    "InvalidHashLength",
-    "InvalidBitValue",
-];
+const PREPROCESSING_INTERNAL_PREFIXES: &[&str] =
+    &["EmptyVector", "ConversionErr", "InvalidHashLength"];
 /// Garbling has no transport-wrapping variant.
 const GARBLING_TRANSPORT_PREFIXES: &[&str] = &[];
 /// `garble::Error::Serde` / `::EncryptionFailed` happen on our own side.
@@ -437,6 +433,20 @@ mod tests {
             );
             assert_eq!(mapped.kind(), "counterparty_deviation", "{debug}");
         }
+    }
+
+    // polytune raises `InvalidBitValue` in one place only: fashare step 3c,
+    // when a peer's decommitted bit byte is neither 0 nor 1. The byte comes
+    // from the counterparty, so it is a deviation, not our bug.
+    #[test]
+    fn a_peers_invalid_bit_value_accuses_the_counterparty() {
+        let mapped = classify_opaque(
+            "InvalidBitValue",
+            PREPROCESSING_TRANSPORT_PREFIXES,
+            PREPROCESSING_INTERNAL_PREFIXES,
+            "preprocessing",
+        );
+        assert_eq!(mapped.kind(), "counterparty_deviation");
     }
 
     #[test]
