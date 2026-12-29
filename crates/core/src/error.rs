@@ -130,12 +130,7 @@ impl CoreError {
             // The peer sent a frame with no bytes in it. Liveness, not cheating.
             E::EmptyMsg => CoreError::transport("the peer sent an empty message"),
             E::MpcError(e) => CoreError::from_mpc_error(e),
-            E::PreprocessingError(e) => classify_opaque(
-                &format!("{e:?}"),
-                PREPROCESSING_TRANSPORT_PREFIXES,
-                PREPROCESSING_INTERNAL_PREFIXES,
-                "preprocessing",
-            ),
+            E::PreprocessingError(e) => classify_preprocessing(&format!("{e:?}")),
             E::GarblingError(e) => classify_opaque(
                 &format!("{e:?}"),
                 GARBLING_TRANSPORT_PREFIXES,
@@ -226,6 +221,51 @@ fn classify_opaque(
         // commitments, KOS consistency, decryption of a garbled row).
         CoreError::counterparty_deviation(detail)
     }
+}
+
+/// Classifies a preprocessing failure from its `Debug` rendering. A wrapped
+/// channel failure goes through the same rules as an unwrapped one.
+fn classify_preprocessing(debug: &str) -> CoreError {
+    if let Some(e) = wrapped_channel_error(debug) {
+        return CoreError::from_channel_error(e);
+    }
+    classify_opaque(
+        debug,
+        PREPROCESSING_TRANSPORT_PREFIXES,
+        PREPROCESSING_INTERNAL_PREFIXES,
+        "preprocessing",
+    )
+}
+
+/// Recovers the `channel::Error` inside `faand::Error::ChannelErr(..)` from
+/// its derived `Debug` rendering, `ChannelErr(Error { phase: "..", reason: .. })`.
+/// The phase is one of polytune's own constants; the first `", reason: ` ends
+/// it, so a detail string cannot move the split. Anything that does not parse
+/// is left to the prefix rules, which call it transport.
+fn wrapped_channel_error(debug: &str) -> Option<ChannelError> {
+    let rest = debug.strip_prefix("ChannelErr(Error { phase: \"")?;
+    let (phase, reason) = rest.split_once("\", reason: ")?;
+    let reason = reason.strip_suffix(" })")?;
+    let detail = |name: &str| {
+        reason
+            .strip_prefix(name)
+            .and_then(|d| d.strip_prefix('('))
+            .and_then(|d| d.strip_suffix(')'))
+            .map(str::to_string)
+    };
+    let reason = if reason == "InvalidLength" {
+        ErrorKind::InvalidLength
+    } else if let Some(d) = detail("SerdeError") {
+        ErrorKind::SerdeError(d)
+    } else if let Some(d) = detail("RecvError") {
+        ErrorKind::RecvError(d)
+    } else {
+        ErrorKind::SendError(detail("SendError")?)
+    };
+    Some(ChannelError {
+        phase: phase.to_string(),
+        reason,
+    })
 }
 
 /// `faand::Error::ChannelErr` — a transport failure wrapped by preprocessing.
@@ -410,6 +450,49 @@ mod tests {
             PREPROCESSING_INTERNAL_PREFIXES,
             "preprocessing",
         );
+        assert_eq!(mapped.kind(), "transport");
+    }
+
+    // Inside preprocessing every channel failure arrives wrapped as
+    // `faand::Error::ChannelErr(channel::Error)`. A frame that did not decode,
+    // or decoded to the wrong length, passed our AEAD and so came from the
+    // counterparty: the same deviation as outside preprocessing. These build
+    // the string from the real `channel::Error` Debug rendering.
+    fn wrapped(phase: &str, reason: ErrorKind) -> String {
+        let inner = ChannelError {
+            phase: phase.to_string(),
+            reason,
+        };
+        format!("ChannelErr({inner:?})")
+    }
+
+    #[test]
+    fn a_malformed_frame_in_preprocessing_accuses_the_counterparty() {
+        let mapped =
+            classify_preprocessing(&wrapped("receiving fashare ver", ErrorKind::InvalidLength));
+        assert_eq!(mapped.kind(), "counterparty_deviation");
+        let mapped = classify_preprocessing(&wrapped(
+            "receiving aBit",
+            ErrorKind::SerdeError("Io(UnexpectedEof)".to_string()),
+        ));
+        assert_eq!(mapped.kind(), "counterparty_deviation");
+    }
+
+    #[test]
+    fn wrapped_channel_failures_keep_their_other_buckets() {
+        let mapped = classify_preprocessing(&wrapped(
+            "sending aBit",
+            ErrorKind::SerdeError("bad".to_string()),
+        ));
+        assert_eq!(mapped.kind(), "internal");
+        // A detail that imitates the rendering must not change the bucket.
+        let mapped = classify_preprocessing(&wrapped(
+            "aBit",
+            ErrorKind::RecvError("closed\", reason: InvalidLength".to_string()),
+        ));
+        assert_eq!(mapped.kind(), "transport");
+        let mapped =
+            classify_preprocessing(&wrapped("aBit", ErrorKind::SendError("x".to_string())));
         assert_eq!(mapped.kind(), "transport");
     }
 
